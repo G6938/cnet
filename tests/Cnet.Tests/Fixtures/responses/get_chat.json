@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "result": {
+    "id": 100000001,
+    "type": "group",
+    "title": "cnet lab",
+    "username": "cnetlab",
+    "accent_color_id": 0,
+    "max_reaction_count": 11
+  }
+}

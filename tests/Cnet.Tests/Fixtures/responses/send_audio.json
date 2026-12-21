@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "result": {
+    "message_id": 59,
+    "from": {
+      "id": 100000000,
+      "is_bot": true,
+      "first_name": "cnet",
+      "username": "cnet_bot"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Ada",
+      "type": "private"
+    },
+    "date": 1766310014,
+    "audio": {
+      "file_id": "CQACAgQAAxkBAAIB",
+      "file_unique_id": "AQADBwQAAg",
+      "duration": 180
+    },
+    "caption": "track"
+  }
+}

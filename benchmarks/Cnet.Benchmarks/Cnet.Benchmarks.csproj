@@ -9,8 +9,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <None Include="..\..\tests\Cnet.Tests\Fixtures\**\*.json" Link="Fixtures\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\Cnet\Cnet.csproj" />
+    <ProjectReference Include="..\..\src\Cnet.BotApi\Cnet.BotApi.csproj" />
     <ProjectReference Include="..\..\src\Cnet.Testing\Cnet.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Cnet.TelegramBot\Cnet.TelegramBot.csproj" />
   </ItemGroup>
 
   <ItemGroup>

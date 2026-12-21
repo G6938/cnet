@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "result": {
+    "message_id": 7,
+    "date": 1766310004,
+    "chat": {
+      "id": 100000001,
+      "type": "private",
+      "first_name": "Ada"
+    },
+    "from": {
+      "id": 100,
+      "is_bot": false,
+      "first_name": "Ada"
+    },
+    "text": "cnet"
+  }
+}

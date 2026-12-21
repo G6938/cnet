@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "result": {
+    "message_id": 62,
+    "from": {
+      "id": 100000000,
+      "is_bot": true,
+      "first_name": "cnet",
+      "username": "cnet_bot"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Ada",
+      "type": "private"
+    },
+    "date": 1766310017,
+    "location": {
+      "latitude": 35.7,
+      "longitude": 51.4
+    }
+  }
+}

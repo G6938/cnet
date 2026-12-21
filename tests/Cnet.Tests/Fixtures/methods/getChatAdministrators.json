@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "status": "creator",
+      "user": {
+        "id": 100,
+        "is_bot": false,
+        "first_name": "Ada"
+      }
+    }
+  ]
+}

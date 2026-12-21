@@ -11,3 +11,6 @@ artifacts/
 
 BenchmarkDotNet.Artifacts/
 cnet.local.slnx
+
+__pycache__/
+*.pyc

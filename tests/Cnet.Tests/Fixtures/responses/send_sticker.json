@@ -1,0 +1,27 @@
+{
+  "ok": true,
+  "result": {
+    "message_id": 49,
+    "from": {
+      "id": 100000000,
+      "is_bot": true,
+      "first_name": "cnet",
+      "username": "cnet_bot"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Ada",
+      "type": "private"
+    },
+    "date": 1766310007,
+    "sticker": {
+      "file_id": "CAACAgQAAxkBAAIB",
+      "file_unique_id": "AQADBQQAAg",
+      "type": "regular",
+      "width": 512,
+      "height": 512,
+      "is_animated": false,
+      "is_video": false
+    }
+  }
+}

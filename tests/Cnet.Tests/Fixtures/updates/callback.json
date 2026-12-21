@@ -1,0 +1,30 @@
+{
+  "update_id": 123456791,
+  "callback_query": {
+    "id": "4382093857203928",
+    "from": {
+      "id": 100000002,
+      "is_bot": false,
+      "first_name": "Grace",
+      "username": "grace"
+    },
+    "message": {
+      "message_id": 44,
+      "from": {
+        "id": 100000000,
+        "is_bot": true,
+        "first_name": "cnet",
+        "username": "cnet_bot"
+      },
+      "chat": {
+        "id": 100000002,
+        "first_name": "Grace",
+        "type": "private"
+      },
+      "date": 1766310002,
+      "text": "Pick one"
+    },
+    "chat_instance": "-1234567890123456789",
+    "data": "menu:settings:audio"
+  }
+}

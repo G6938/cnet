@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "result": {
+    "invite_link": "https://t.me/+revoked",
+    "creates_join_request": false,
+    "is_revoked": true
+  }
+}

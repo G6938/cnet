@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "update_id": 123456789,
+      "message": {
+        "message_id": 42,
+        "from": { "id": 100000001, "is_bot": false, "first_name": "Ada", "username": "ada" },
+        "chat": { "id": 100000001, "first_name": "Ada", "type": "private" },
+        "date": 1766310000,
+        "text": "/start hello"
+      }
+    },
+    {
+      "update_id": 123456791,
+      "callback_query": {
+        "id": "4382093857203928",
+        "from": { "id": 100000002, "is_bot": false, "first_name": "Grace", "username": "grace" },
+        "chat_instance": "-1234567890123456789",
+        "data": "menu:settings:audio"
+      }
+    }
+  ]
+}

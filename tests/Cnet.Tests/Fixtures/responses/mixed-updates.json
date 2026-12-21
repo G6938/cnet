@@ -1,0 +1,43 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "update_id": 41,
+      "message": {
+        "message_id": 501,
+        "date": 1766310004,
+        "chat": { "id": 100000001, "type": "private", "first_name": "Ada" },
+        "from": { "id": 100, "is_bot": false, "first_name": "Ada" },
+        "text": "hello"
+      }
+    },
+    {
+      "update_id": 42,
+      "inline_query": {
+        "id": "iq-1",
+        "from": { "id": 100, "is_bot": false, "first_name": "Ada" },
+        "query": "cnet",
+        "offset": ""
+      }
+    },
+    {
+      "update_id": 43,
+      "message_reaction": {
+        "chat": { "id": 100000001, "type": "private", "first_name": "Ada" },
+        "message_id": 501,
+        "date": 1766310005,
+        "old_reaction": [],
+        "new_reaction": [{ "type": "emoji", "emoji": "👍" }]
+      }
+    },
+    {
+      "update_id": 44,
+      "channel_post": {
+        "message_id": 502,
+        "date": 1766310006,
+        "chat": { "id": -1000000002, "type": "channel", "title": "cnet" },
+        "text": "post"
+      }
+    }
+  ]
+}

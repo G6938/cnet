@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/Cnet.BotApi/Cnet.BotApi.csproj" />
+    <ProjectReference Include="../../src/Cnet.TelegramBot/Cnet.TelegramBot.csproj" />
     <ProjectReference Include="../../src/Cnet.Compiler/Cnet.Compiler.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\..\src\Cnet\Cnet.csproj" />
     <ProjectReference Include="..\..\src\Cnet.AspNetCore\Cnet.AspNetCore.csproj" />
@@ -17,6 +18,11 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../schema/*.json" Link="schema/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
