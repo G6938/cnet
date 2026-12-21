@@ -10,7 +10,8 @@
 ![Bot API 10.5](https://img.shields.io/badge/Bot%20API-10.5-2CA5E0.svg)
 
 Telegram bot toolkit for .NET 10 with typed handlers, rate limiting, sessions,
-polling, and webhooks. cnet uses Telegram.Bot for Bot API communication.
+polling, and webhooks. Telegram.Bot is the default transport; `cnet.telegrambot` switches the same
+runtime onto cnet's own Bot API 10.5 engine without touching a handler.
 
 ## Quick start
 
@@ -56,6 +57,22 @@ builder.Services.AddCnetWebhook(options =>
 app.MapCnetWebhook();
 ```
 
+## Transport
+
+Two packages carry the Bot API layer, and the runtime is identical on both:
+
+| Package | Role |
+|---|---|
+| `cnet.botapi` | Standalone Bot API 10.5 client: 194 documented methods, 442 model types, source-generated JSON, trim and Native AOT clean |
+| `cnet.telegrambot` | Adapter that runs the runtime on that engine through `UseCnetTransport()` |
+
+```csharp
+builder.Services.AddCnet(options => options.BotToken = token).UseCnetTransport();
+```
+
+The engine route is the one that publishes for Native AOT; the adapter that bridges Telegram.Bot's
+model set is not AOT-supported and says so when you try.
+
 ## Highlights
 
 - Typed command, callback, message, and album handler contexts
@@ -69,7 +86,7 @@ app.MapCnetWebhook();
 - Optional per-chat isolation and ordered processing within one hosted processor
 - Wrappers for every common send and management operation, plus `ctx.Bot` for
   direct IntelliSense access to all 180+ Bot API 10.5 methods (rich messages,
-  guardian bots, gifts, business accounts). Direct `ctx.Bot` calls use Telegram.Bot's own policy
+  guardian bots, gifts, business accounts). Direct `ctx.Bot` calls use the active transport's own policy
 
 ## Performance
 

@@ -67,23 +67,32 @@ not compare two fully featured bots or predict Telegram network latency.
 
 ```bash
 dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 1000000 8 256
-dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 100000 8 256 --http
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 256 --http
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 256 --http --engine
 ```
+
+The transport rows are two runs each, shown as run 1 / run 2, on 2026-12-21. The in-memory row is
+from the earlier, longer run and is not comparable to the HTTP rows' update count.
 
 | Reply transport | Updates/s | P50 | P95 | P99 | RSS start / sampled peak |
 |---|---:|---:|---:|---:|---:|
 | In memory | 451,826 | 2.47 ms | 4.27 ms | 5.53 ms | 54.7 / 87.4 MiB |
-| Loopback HTTP | 39,231 | 29.47 ms | 36.31 ms | 207.05 ms | 72.6 / 124.1 MiB |
+| Loopback HTTP, Telegram.Bot | 38,848 / 47,114 | 26.2 / 21.0 ms | 107.3 / 98.6 ms | 129.4 / 115.0 ms | 72.7 / 113.5 MiB |
+| Loopback HTTP, cnet engine | **50,815 / 50,957** | **21.4 / 20.7 ms** | **65.2 / 64.7 ms** | **80.5 / 76.8 ms** | 73.8 / 110.2 MiB |
 
-Single runs with 8 workers, 256 round-robin chats, queue capacity 1,024,
+The engine route is faster on both throughput and tail latency, and steadier between runs: its two
+runs differ by 142 updates/s while the Telegram.Bot runs differ by 8,266. Those are single pairs on
+one machine, so treat the gap as a direction, not a constant.
+
+Runs use 8 workers, 256 round-robin chats, queue capacity 1,024,
 lazy scopes, chat isolation, replay protection and outbound throttling off.
-Both runs completed all updates with zero observed FIFO errors. The test
+Every run completed all updates with zero observed FIFO errors. The test
 fails on missing replies or ordering errors. Latency starts before enqueue
 and includes backpressure, dispatch and completion of the reply. The runs
 include startup effects. RSS samples cover the whole process including the
 load generator, timing array and any loopback server, every 4,096 sends and
-at completion. HTTP uses Telegram.Bot serialization and a Kestrel endpoint
-on 127.0.0.1 returning a fixed JSON reply. No public Telegram traffic, webhook
+at completion. The default HTTP row serialises through Telegram.Bot and the `--engine` row through
+the cnet engine, each against the same Kestrel endpoint on 127.0.0.1 returning a fixed JSON reply. No public Telegram traffic, webhook
 ingress, API rate limits or Redis are involved.
 
 ## Earlier parser and routing measurements
@@ -194,6 +203,46 @@ object is built for the common case. A distributed channel still returns an
 `ChatGateRoundTrip` allocates 168 B because the benchmark creates a new update per
 iteration through `EnterAsync`; steady state reuses the gate for a chat that is
 already active.
+
+## Client engine versus Telegram.Bot
+
+Same fixtures, same stub transport, same warmup: only the request writer, the model layer and the
+response parser differ. Reproduce with
+`dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --filter '*ClientBenchmarks*' --job short`.
+
+Re-measured 2026-12-21 after the `True`-typed fields, the required-parameter change and the adapter
+work, so the whole table describes the current tree.
+
+| Scenario | Telegram.Bot | cnet engine | Delta |
+|---|---:|---:|---:|
+| `getMe` | 0.79 µs / 2.75 KB | **0.70 µs / 2.11 KB** | **−12% time, −23% alloc** |
+| `sendMessage` | 1.23 µs / 4.29 KB | **1.09 µs / 2.52 KB** | **−12% time, −41% alloc** |
+| `getUpdates` | 1.89 µs / 5.51 KB | **1.78 µs / 3.25 KB** | **−6% time, −41% alloc** |
+| parse one update (UTF-8 bytes) | **1.08 µs** / 2.34 KB | 1.26 µs / 1.80 KB | +17% time, **−23% alloc** |
+| `sendMessage` through the adapter | 1.23 µs / 4.29 KB | 1.15 µs / 4.04 KB | −6% time, −6% alloc |
+
+Read this honestly:
+
+- **The endpoint URI was the single biggest cost, and that is history.** In the 1.8 cycle, rebuilding
+  `https://api.telegram.org/bot<token>/<method>` per call and re-parsing it cost 0.6–0.7 µs and
+  ~0.4 KB; caching one `Uri` per method name took `getMe` from 2.06 µs to 1.33 µs and `sendMessage`
+  from 2.83 µs to 1.94 µs at the time. The table above is a later, faster run on the same machine:
+  read it for the current ratio, and this bullet only for why the gap exists.
+- **Reading the body through a pooled buffer instead of `DeserializeAsync`** saved another ~0.2 KB
+  per call: the response is read into an `ArrayPool<byte>` buffer sized from `Content-Length` and
+  parsed from a span, so the parser never grows its own stream buffer.
+- **Serialising the request through `SerializeToUtf8Bytes` was measured and reverted.** It looked
+  cheaper but allocated 0.45 KB more per send than `JsonContent`, because the latter reuses its
+  buffer writer. The table above is what survived measurement.
+- **Parsing is still 17% slower than Telegram.Bot while allocating a quarter less.**
+  `UpdateParseBenchmarks` measured earlier, not in today's run, that capturing unknown fields costs
+  **0.53 µs and 1 KB per update** (2.41 µs / 1792 B against 1.87 µs / 744 B for
+  a model that drops them). That is the price of
+  `[JsonExtensionData]` on `BotUpdate`/`BotMessage`, and it buys forward compatibility: an update
+  from a Bot API newer than this build still round-trips unchanged.
+- At Telegram's rate limits (30 messages per second per bot) this is 0.6 ms of CPU per minute for
+  parsing. The trade is worth stating, not hiding, and a lossy fast mode is the next lever if a bot
+  ever parses thousands of updates per second.
 
 ## Native AOT
 

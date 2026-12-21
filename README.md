@@ -68,6 +68,8 @@ cnet is built around three ideas:
 | Package | Purpose |
 |---|---|
 | `cnet` | Core toolkit: client, routing, pipeline, sessions, polling |
+| `cnet.botapi` | Standalone Bot API 10.5 client: 194 methods, 442 types, AOT clean |
+| `cnet.telegrambot` | Runs the runtime on the engine instead of Telegram.Bot |
 | `cnet.aspnetcore` | ASP.NET Core webhook endpoint |
 | `cnet.redis` | Durable queue, distributed replay guard, shared sessions |
 | `cnet.metrics` | OpenTelemetry-compatible metrics |
