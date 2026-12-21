@@ -75,13 +75,13 @@ app.MapCnetWebhook();
 
 BenchmarkDotNet ShortRun measurements on Apple M5, .NET 10.0.5. The recorded
 phase-one baseline and current lazy-scope measurements were run separately.
-They include input allocation, replay protection, chat isolation, and a fake
+They include input allocation, replay protection, chat isolation, and an in-process test
 client. They do not measure Telegram network latency or process RAM.
 
 | Workload | Phase one | Current | Change |
 |---|---:|---:|---:|
 | Command without reply, allocated | 1,016 B | 472 B | -53.5% |
-| Command with simulated reply, allocated | 2,728 B | 1,896 B | -30.5% |
+| Command with reply, allocated | 2,728 B | 1,896 B | -30.5% |
 
 The baseline is a historical recording. See the [performance report](https://github.com/G6938/cnet/blob/main/docs/PERFORMANCE.md)
 for the exact version, graph, limitations, and commands to reproduce the current measurements.
