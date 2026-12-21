@@ -9,6 +9,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Telegram.Bot;
 using Telegram.Bot.Types.Enums;
@@ -47,6 +48,15 @@ public static class CnetServiceCollectionExtensions
             .AddTypedClient<ITelegramBotClient>((httpClient, provider) =>
             {
                 var options = provider.GetRequiredService<IOptions<CnetOptions>>().Value;
+                if (options.Transport == CnetTransport.CnetEngine)
+                {
+                    var engine = provider.GetService<ICnetEngineClientFactory>()
+                        ?? throw new InvalidOperationException(
+                            "CnetOptions.Transport is CnetTransport.CnetEngine, but no engine transport is registered. " +
+                            "Reference the cnet.telegrambot package and call UseCnetTransport().");
+                    return engine.Create(httpClient, options);
+                }
+
                 return new TelegramBotClient(TelegramClientOptionsFactory.Create(options), httpClient);
             });
 
@@ -240,4 +250,14 @@ public sealed class CnetBuilder(IServiceCollection services)
 public sealed class RouterRegistrations
 {
     public IList<Action<CnetRouter>> Actions { get; } = [];
+}
+
+/// <summary>
+/// Builds the <c>ITelegramBotClient</c> seam on top of the cnet engine. Implemented by
+/// <c>cnet.telegrambot</c> so the core package never references the engine, while
+/// <see cref="CnetOptions.Transport"/> stays one switch for a caller.
+/// </summary>
+public interface ICnetEngineClientFactory
+{
+    ITelegramBotClient Create(HttpClient httpClient, CnetOptions options);
 }

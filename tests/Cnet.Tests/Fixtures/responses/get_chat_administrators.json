@@ -1,0 +1,23 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "status": "creator",
+      "user": {
+        "id": 100000000,
+        "is_bot": true,
+        "first_name": "cnet",
+        "username": "cnet_bot"
+      }
+    },
+    {
+      "status": "administrator",
+      "user": {
+        "id": 100,
+        "is_bot": false,
+        "first_name": "Ada"
+      },
+      "can_manage_chat": true
+    }
+  ]
+}

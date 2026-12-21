@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using Cnet.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,8 +14,13 @@ public sealed partial class UpdateProcessorService(
     IServiceScopeFactory scopeFactory,
     IOptions<CnetOptions> options,
     ILogger<UpdateProcessorService> logger,
-    LazyUpdateScopes? lazyScopes = null) : BackgroundService
+    LazyUpdateScopes? lazyScopes = null,
+    IDeadLetterSink? deadLetters = null) : BackgroundService
 {
+    private readonly ConcurrentDictionary<int, int> _attempts = new();
+
+    private int MaxAttempts => Math.Max(1, options.Value.MaxUpdateAttempts);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
@@ -87,9 +93,11 @@ public sealed partial class UpdateProcessorService(
     {
         if (!await ProcessAsync(update, lease is not null && options.Value.RetryFailedLeasedUpdates, token).ConfigureAwait(false))
         {
-            await DelayAsync(token).ConfigureAwait(false);
+            await HandleFailureAsync(update, lease, token).ConfigureAwait(false);
             return;
         }
+
+        _attempts.TryRemove(update.Id, out _);
 
         if (lease is not null)
         {
@@ -101,6 +109,65 @@ public sealed partial class UpdateProcessorService(
             {
                 logger.UpdateAckFailed(exception, update.Id);
             }
+        }
+    }
+
+    /// <summary>
+    /// A failure either leaves the lease open for redelivery or, once the attempt cap is reached,
+    /// hands the update to the dead-letter sink and only then acknowledges it. The acknowledgement is
+    /// the point of no return, so it happens **after** the handoff succeeds: with no sink, or with a
+    /// sink that throws, the update stays in the queue and keeps failing loudly instead of vanishing.
+    /// </summary>
+    private async Task HandleFailureAsync(Update update, UpdateLease? lease, CancellationToken token)
+    {
+        if (lease is null)
+        {
+            await DelayAsync(token).ConfigureAwait(false);
+            return;
+        }
+
+        // A channel that counts deliveries itself (Redis) is the authority; the in-process map only
+        // covers channels that do not, and it cannot see another replica.
+        var attempts = lease.Attempts > 0
+            ? lease.Attempts
+            : _attempts.AddOrUpdate(update.Id, 1, (_, seen) => seen + 1);
+
+        if (attempts < MaxAttempts)
+        {
+            await DelayAsync(token).ConfigureAwait(false);
+            return;
+        }
+
+        if (deadLetters is null)
+        {
+            logger.DeadLetterSinkMissing(update.Id, attempts);
+            await DelayAsync(token).ConfigureAwait(false);
+            return;
+        }
+
+        try
+        {
+            await deadLetters
+                .WriteAsync(update, attempts, CancellationToken.None)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            logger.DeadLetterSinkFailed(exception, update.Id);
+            await DelayAsync(token).ConfigureAwait(false);
+            return;
+        }
+
+        _attempts.TryRemove(update.Id, out _);
+        logger.UpdateDeadLettered(update.Id, attempts);
+
+        try
+        {
+            await lease.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            logger.UpdateAckFailed(exception, update.Id);
         }
     }
 
@@ -208,4 +275,13 @@ internal static partial class UpdateProcessorServiceLog
 
     [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Acknowledging update {UpdateId} failed")]
     internal static partial void UpdateAckFailed(this ILogger logger, Exception exception, int updateId);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Error, Message = "Update {UpdateId} failed {Attempts} times and was dead-lettered")]
+    internal static partial void UpdateDeadLettered(this ILogger logger, int updateId, int attempts);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Error, Message = "The dead-letter sink failed for update {UpdateId}; the update stays in the queue")]
+    internal static partial void DeadLetterSinkFailed(this ILogger logger, Exception exception, int updateId);
+
+    [LoggerMessage(EventId = 7, Level = LogLevel.Error, Message = "Update {UpdateId} failed {Attempts} times and no IDeadLetterSink is registered; it stays in the queue instead of being dropped")]
+    internal static partial void DeadLetterSinkMissing(this ILogger logger, int updateId, int attempts);
 }

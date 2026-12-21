@@ -1,0 +1,287 @@
+using Cnet.BotApi;
+using Telegram.Bot.Types;
+using Telegram.Bot.Types.Enums;
+using Telegram.Bot;
+using Telegram.Bot.Types.ReplyMarkups;
+
+namespace Cnet.TelegramBot;
+
+/// <summary>
+/// Converts between the two model sets. Only fields the cnet contracts model are carried: on this
+/// path Telegram.Bot has already parsed the JSON, so anything it dropped is not recoverable. Wire
+/// payloads keep their unknowns through <c>BotUpdate.AdditionalData</c> when they are parsed by the
+/// engine directly.
+/// </summary>
+public static class TelegramModelMapper
+{
+    public static BotUser ToCnet(this User user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return new BotUser(user.Id, user.IsBot, user.FirstName, user.Username)
+        {
+            LastName = user.LastName,
+            LanguageCode = user.LanguageCode,
+        };
+    }
+
+    public static BotChat ToCnet(this Chat chat)
+    {
+        ArgumentNullException.ThrowIfNull(chat);
+
+        return new BotChat(chat.Id, chat.Type.ToString().ToLowerInvariant())
+        {
+            Title = chat.Title,
+            Username = chat.Username,
+            FirstName = chat.FirstName,
+        };
+    }
+
+    public static BotMessage ToCnet(this Message message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return new BotMessage
+        {
+            MessageId = message.Id,
+            Date = new DateTimeOffset(DateTime.SpecifyKind(message.Date, DateTimeKind.Utc)).ToUnixTimeSeconds(),
+            Chat = message.Chat.ToCnet(),
+            Text = message.Text,
+            Caption = message.Caption,
+            From = message.From?.ToCnet(),
+            MediaGroupId = message.MediaGroupId,
+        };
+    }
+
+    public static BotCallbackQuery ToCnet(this CallbackQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return new BotCallbackQuery(
+            query.Id,
+            query.From.ToCnet(),
+            query.ChatInstance,
+            query.Data,
+            query.Message is null ? null : query.Message.ToCnet());
+    }
+
+    public static BotUpdate ToCnet(this Update update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        return new BotUpdate
+        {
+            UpdateId = update.Id,
+            Message = update.Message?.ToCnet(),
+            EditedMessage = update.EditedMessage?.ToCnet(),
+            CallbackQuery = update.CallbackQuery?.ToCnet(),
+        };
+    }
+
+    public static User ToTelegram(this BotUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return new User
+        {
+            Id = user.Id,
+            IsBot = user.IsBot,
+            FirstName = user.FirstName,
+            LastName = user.LastName,
+            Username = user.Username,
+            LanguageCode = user.LanguageCode,
+        };
+    }
+
+    public static Chat ToTelegram(this BotChat chat)
+    {
+        ArgumentNullException.ThrowIfNull(chat);
+
+        return new Chat
+        {
+            Id = chat.Id,
+            Type = Enum.TryParse<ChatType>(chat.Type, ignoreCase: true, out var type)
+                ? type
+                : throw new NotSupportedException($"Unknown chat type '{chat.Type}'."),
+            Title = chat.Title,
+            Username = chat.Username,
+            FirstName = chat.FirstName,
+        };
+    }
+
+    public static Message ToTelegram(this BotMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return new Message
+        {
+            Id = message.MessageId,
+            Date = DateTimeOffset.FromUnixTimeSeconds(message.Date).UtcDateTime,
+            Chat = message.Chat.ToTelegram(),
+            Text = message.Text,
+            Caption = message.Caption,
+            From = message.From?.ToTelegram(),
+            MediaGroupId = message.MediaGroupId,
+        };
+    }
+
+    public static CallbackQuery ToTelegram(this BotCallbackQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return new CallbackQuery
+        {
+            Id = query.Id,
+            From = query.From.ToTelegram(),
+            ChatInstance = query.ChatInstance,
+            Data = query.Data,
+            Message = query.Message?.ToTelegram(),
+        };
+    }
+
+    /// <summary>
+    /// Converts an engine update into Telegram.Bot's model. Update kinds the engine models directly
+    /// are mapped; kinds it keeps only in extension data are mapped here from the raw JSON, and any
+    /// kind left over throws instead of vanishing — a silently empty update is worse than a loud one.
+    /// </summary>
+    /// <summary>
+    /// The documented kind this update carries that the mapper does not build, or <c>null</c> when it
+    /// builds every part. A skipped kind can then be recorded with the name Telegram used.
+    /// </summary>
+    public static string? UnmappedKind(this BotUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        if (update.AdditionalData is not { Count: > 0 } extra)
+        {
+            return null;
+        }
+
+        foreach (var kind in extra.Keys)
+        {
+            if (kind is not ("channel_post" or "edited_channel_post"))
+            {
+                return kind;
+            }
+        }
+
+        return null;
+    }
+
+    public static Update ToTelegram(this BotUpdate update)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+
+        var result = new Update
+        {
+            Id = update.UpdateId,
+            Message = update.Message?.ToTelegram(),
+            EditedMessage = update.EditedMessage?.ToTelegram(),
+            CallbackQuery = update.CallbackQuery?.ToTelegram(),
+        };
+
+        if (update.AdditionalData is not { Count: > 0 } extra)
+        {
+            return result;
+        }
+
+        // A kind the mapper cannot build is refused before anything else, by name, so a caller that
+        // skips it can record exactly what it skipped instead of parsing an exception message.
+        if (update.UnmappedKind() is { } unmapped)
+        {
+            throw Unmapped(unmapped);
+        }
+
+        foreach (var (kind, value) in extra)
+        {
+            switch (kind)
+            {
+                case "channel_post":
+                    result.ChannelPost = DeserializeTelegram<Message>(value, kind);
+                    break;
+                case "edited_channel_post":
+                    result.EditedChannelPost = DeserializeTelegram<Message>(value, kind);
+                    break;
+            }
+        }
+
+        return result;
+    }
+
+    private static T DeserializeTelegram<T>(System.Text.Json.JsonElement value, string kind)
+    {
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<T>(value.GetRawText(), JsonBotAPI.Options)
+                ?? throw new NotSupportedException($"The '{kind}' update deserialized to null.");
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            throw new NotSupportedException(
+                $"The '{kind}' update cannot be converted to Telegram.Bot's model; add a mapping in TelegramModelMapper.ToTelegram.", exception);
+        }
+    }
+
+    private static NotSupportedException Unmapped(string kind)
+        => new($"The cnet adapter does not map the '{kind}' update kind yet. Add it to TelegramModelMapper.ToTelegram; until then the update is refused rather than delivered empty.");
+
+    public static BotReplyMarkup? ToCnet(this ReplyMarkup? markup) => markup switch
+    {
+        null => null,
+        InlineKeyboardMarkup inline => BotReplyMarkup.Inline(
+            [.. inline.InlineKeyboard.Select(row => row.Select(button => button.ToCnet()).ToArray())]),
+        ReplyKeyboardMarkup keyboard => BotReplyMarkup.Reply(
+            [.. keyboard.Keyboard.Select(row => row.Select(key => key.Text).ToArray())],
+            keyboard.ResizeKeyboard,
+            keyboard.OneTimeKeyboard,
+            keyboard.InputFieldPlaceholder),
+        ReplyKeyboardRemove remove => BotReplyMarkup.Remove() with { Selective = remove.Selective ? true : null },
+        ForceReplyMarkup force => BotReplyMarkup.Force(force.InputFieldPlaceholder) with
+        {
+            Selective = force.Selective ? true : null,
+        },
+        _ => throw new NotSupportedException($"The cnet engine does not model reply markup '{markup.GetType().Name}'."),
+    };
+
+    public static BotInlineKeyboardButton ToCnet(this InlineKeyboardButton button)
+    {
+        ArgumentNullException.ThrowIfNull(button);
+
+        if (button.WebApp is not null || button.LoginUrl is not null || button.SwitchInlineQuery is not null
+            || button.CallbackGame is not null || button.Pay is true || button.CopyText is not null)
+        {
+            throw new NotSupportedException(
+                $"The cnet engine models inline buttons as text + callback_data or url only; '{button.Text}' needs a field the engine does not have yet.");
+        }
+
+        return new BotInlineKeyboardButton(button.Text, button.CallbackData, button.Url);
+    }
+
+    public static BotReplyParameters? ToCnet(this ReplyParameters? parameters)
+        => parameters is null
+            ? null
+            : new BotReplyParameters(
+                parameters.MessageId ?? throw UnsupportedReplyParameters(),
+                parameters.AllowSendingWithoutReply);
+
+    public static BotLinkPreviewOptions? ToCnet(this LinkPreviewOptions? options)
+        => options is null
+            ? null
+            : new BotLinkPreviewOptions(options.IsDisabled, options.Url, options.PreferSmallMedia);
+
+    /// <summary>
+    /// The value Telegram.Bot puts on the wire. Telegram compares <c>parse_mode</c> case-insensitively,
+    /// and matching the established client byte for byte is what makes the wire-parity tests meaningful.
+    /// </summary>
+    public static string? ToBotApiName(this ParseMode parseMode) => parseMode switch
+    {
+        ParseMode.None => null,
+        ParseMode.Html => "Html",
+        ParseMode.MarkdownV2 => "MarkdownV2",
+        ParseMode.Markdown => "Markdown",
+        _ => throw new NotSupportedException($"Unknown parse mode '{parseMode}'."),
+    };
+
+    private static NotSupportedException UnsupportedReplyParameters()
+        => new("The cnet engine replies to a concrete message id; reply_parameters without message_id is not modelled.");
+}

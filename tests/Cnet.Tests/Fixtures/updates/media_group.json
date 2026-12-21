@@ -1,0 +1,21 @@
+{
+  "update_id": 123456790,
+  "message": {
+    "message_id": 43,
+    "from": {
+      "id": 100000001,
+      "is_bot": false,
+      "first_name": "Ada"
+    },
+    "chat": {
+      "id": -1001234567890,
+      "title": "Test Group",
+      "type": "supergroup"
+    },
+    "date": 1766310001,
+    "media_group_id": "140000000000000001",
+    "photo": [
+      { "file_id": "AgACAgQAAxkBAAI", "file_unique_id": "AQADAgAT", "width": 320, "height": 240, "file_size": 12345 }
+    ]
+  }
+}

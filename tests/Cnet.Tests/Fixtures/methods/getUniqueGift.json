@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "result": {
+    "gift_id": "cnet",
+    "base_name": "cnet",
+    "name": "cnet",
+    "number": 7,
+    "model": {
+      "name": "cnet",
+      "sticker": {
+        "file_id": "cnet",
+        "file_unique_id": "cnet",
+        "type": "cnet",
+        "width": 7,
+        "height": 7,
+        "is_animated": true,
+        "is_video": true
+      },
+      "rarity_per_mille": 7
+    },
+    "symbol": {
+      "name": "cnet",
+      "sticker": {
+        "file_id": "cnet",
+        "file_unique_id": "cnet",
+        "type": "cnet",
+        "width": 7,
+        "height": 7,
+        "is_animated": true,
+        "is_video": true
+      },
+      "rarity_per_mille": 7
+    },
+    "backdrop": {
+      "name": "cnet",
+      "colors": {
+        "center_color": 7,
+        "edge_color": 7,
+        "symbol_color": 7,
+        "text_color": 7
+      },
+      "rarity_per_mille": 7
+    }
+  }
+}

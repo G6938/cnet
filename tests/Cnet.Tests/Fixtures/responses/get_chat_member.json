@@ -1,0 +1,13 @@
+{
+  "ok": true,
+  "result": {
+    "status": "administrator",
+    "user": {
+      "id": 100,
+      "is_bot": false,
+      "first_name": "Ada"
+    },
+    "can_be_edited": false,
+    "can_manage_chat": true
+  }
+}

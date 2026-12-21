@@ -1,0 +1,15 @@
+{
+  "ok": true,
+  "result": {
+    "id": "cnet",
+    "question": "cnet",
+    "options": [],
+    "total_voter_count": 7,
+    "is_closed": true,
+    "is_anonymous": true,
+    "type": "cnet",
+    "allows_multiple_answers": true,
+    "allows_revoting": true,
+    "members_only": true
+  }
+}

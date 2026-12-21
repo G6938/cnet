@@ -5,6 +5,14 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0-preview.1] - 2026-12-21
+
+Experimental preview of the standalone Bot API engine and compatibility adapter.
+The engine covers the checked-in 10.5 snapshot; comprehensive live Telegram
+compatibility and production reliability have not been established. Polling may
+skip unsupported updates without a sink. Redis stream trimming can remove pending
+entries. Review the transport contracts before testing.
+
 ## [1.8.1] - 2026-12-21
 
 ### Changed

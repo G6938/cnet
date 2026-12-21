@@ -13,6 +13,7 @@ public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<
     private const string AddScript = """
         redis.call('RPUSH', KEYS[1], ARGV[1])
         redis.call('EXPIRE', KEYS[1], 300)
+        redis.call('EXPIRE', KEYS[2], 3600)
         redis.call('ZADD', KEYS[2], ARGV[2], ARGV[3])
         return 1
         """;
@@ -44,7 +45,7 @@ public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<
 
         var groupKey = message.Chat.Id + ":" + message.MediaGroupId;
         var database = connection.GetDatabase();
-        var payload = JsonSerializer.Serialize(message, JsonBotSerializerContext.Default.Message);
+        var payload = RedisPayloads.WriteMessage(message);
         var dueAt = DateTimeOffset.UtcNow.Add(flushDelay).ToUnixTimeMilliseconds();
 
         await database.ScriptEvaluateAsync(
@@ -83,16 +84,9 @@ public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<
             var messages = new List<Message>(count);
             for (var i = 0; i < count && index < result.Length; i++, index++)
             {
-                try
+                if (RedisPayloads.TryReadMessage(result[index].ToString(), out var collected) && collected is not null)
                 {
-                    var message = JsonSerializer.Deserialize(result[index].ToString(), JsonBotSerializerContext.Default.Message);
-                    if (message is not null)
-                    {
-                        messages.Add(message);
-                    }
-                }
-                catch (JsonException)
-                {
+                    messages.Add(collected);
                 }
             }
 

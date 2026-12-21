@@ -1,0 +1,26 @@
+{
+  "update_id": 123456789,
+  "message": {
+    "message_id": 42,
+    "from": {
+      "id": 100000001,
+      "is_bot": false,
+      "first_name": "Ada",
+      "last_name": "Lovelace",
+      "username": "ada",
+      "language_code": "en"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Ada",
+      "last_name": "Lovelace",
+      "username": "ada",
+      "type": "private"
+    },
+    "date": 1766310000,
+    "text": "/start hello",
+    "entities": [
+      { "type": "bot_command", "offset": 0, "length": 6 }
+    ]
+  }
+}

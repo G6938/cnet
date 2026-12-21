@@ -21,6 +21,11 @@ public sealed partial class BotClient
         => SendAsync("getWebhookInfo", new EmptyRequest(), WebhookJsonContext.Default.EmptyRequest,
             WebhookJsonContext.Default.ApiResponseBotWebhookInfo, cancellationToken);
 
+    /// <summary>Parses an update from UTF-8 bytes already in memory, such as a webhook body.</summary>
+    public static BotUpdate DeserializeUpdate(ReadOnlySpan<byte> utf8Json)
+        => JsonSerializer.Deserialize(utf8Json, WebhookJsonContext.Default.BotUpdate)
+            ?? throw new JsonException("The update is null.");
+
     public static async ValueTask<BotUpdate> DeserializeUpdateAsync(Stream body, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(body);

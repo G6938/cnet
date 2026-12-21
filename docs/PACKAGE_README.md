@@ -2,6 +2,10 @@
 
 # cnet
 
+> **Preview release.** The independent engine and adapter are experimental.
+> Polling may skip unsupported updates without a configured sink. Redis stream
+> trimming can remove pending entries. Read the [transport contracts](https://github.com/G6938/cnet/blob/release/1.9.0-preview.1/docs/CONTRACTS.md) before testing.
+
 [![CI](https://img.shields.io/github/actions/workflow/status/G6938/cnet/ci.yml?branch=main&label=CI)](https://github.com/G6938/cnet/actions/workflows/ci.yml)
 [![NuGet](https://img.shields.io/nuget/v/cnet.svg)](https://www.nuget.org/packages/cnet)
 [![Downloads](https://img.shields.io/nuget/dt/cnet.svg)](https://www.nuget.org/packages/cnet)
