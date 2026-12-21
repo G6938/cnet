@@ -8,16 +8,24 @@ public sealed class UpdateLease
 {
     private readonly Func<CancellationToken, ValueTask> _onComplete;
 
-    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete)
+    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete, int attempts = 0)
     {
         ArgumentNullException.ThrowIfNull(update);
         ArgumentNullException.ThrowIfNull(onComplete);
 
         Update = update;
+        Attempts = attempts;
         _onComplete = onComplete;
     }
 
     public Update Update { get; }
+
+    /// <summary>
+    /// How many times the queue has handed this update out, counted by the channel so the number
+    /// survives a restart and is shared between replicas. <c>0</c> means the channel does not track
+    /// it and the processor counts in memory instead.
+    /// </summary>
+    public int Attempts { get; }
 
     public ValueTask CompleteAsync(CancellationToken cancellationToken = default) => _onComplete(cancellationToken);
 }

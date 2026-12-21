@@ -1,0 +1,11 @@
+{
+  "ok": true,
+  "result": {
+    "status": "member",
+    "user": {
+      "id": 100,
+      "is_bot": false,
+      "first_name": "Ada"
+    }
+  }
+}

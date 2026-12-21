@@ -1,0 +1,10 @@
+{
+  "ok": true,
+  "result": {
+    "chat": {
+      "id": 7,
+      "type": "cnet"
+    },
+    "id": 7
+  }
+}

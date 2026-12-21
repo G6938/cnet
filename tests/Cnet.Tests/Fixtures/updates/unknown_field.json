@@ -1,0 +1,12 @@
+{
+  "update_id": 123456792,
+  "message_reaction": {
+    "chat": { "id": -1001234567890, "type": "supergroup" },
+    "message_id": 45,
+    "date": 1766310003,
+    "old_reaction": [],
+    "new_reaction": [
+      { "type": "emoji", "emoji": "\ud83d\udc4d" }
+    ]
+  }
+}

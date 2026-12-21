@@ -14,6 +14,68 @@ namespace Cnet.Tests;
 public sealed class RedisTests(RedisFixture redis) : IClassFixture<RedisFixture>
 {
     [SkippableFact]
+    public async Task ChannelCountsDeliveriesInRedisSoTheAttemptCapSurvivesARestart()
+    {
+        Skip.If(!redis.Available, redis.SkipReason);
+        await redis.FlushAsync();
+
+        var options = Options.Create(new CnetRedisOptions
+        {
+            StreamName = "attempts",
+            ConsumerGroup = "workers",
+            PendingClaimIdle = TimeSpan.FromMilliseconds(10),
+            StreamMaxLength = 1000,
+            KeyPrefix = "attempts",
+        });
+        await redis.Database.StreamCreateConsumerGroupAsync("attempts", "workers", StreamPosition.Beginning, createStream: true);
+        await redis.Database.StreamAddAsync("attempts", [new NameValueEntry("u", SerializeUpdate(1))]);
+
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        // A first worker takes the update and never acknowledges it.
+        using (var first = new RedisUpdateChannel(redis.Connection, options, NullLogger<RedisUpdateChannel>.Instance))
+        {
+            var lease = await WaitForLeaseAsync(first, cancellation);
+            Assert.Equal(1, lease!.Attempts);
+        }
+
+        await Task.Delay(30);
+
+        // A second worker, started from scratch — the in-memory count is gone, the Redis one is not.
+        using var second = new RedisUpdateChannel(redis.Connection, options, NullLogger<RedisUpdateChannel>.Instance);
+        var redelivered = await WaitForLeaseAsync(second, cancellation);
+
+        Assert.Equal(2, redelivered!.Attempts);
+
+        // The counter has to outlive the retry loop, so each delivery pushes its lifetime out.
+        var counter = Assert.Single((string[])(await redis.Database.ExecuteAsync("KEYS", "attempts:attempt:*"))!);
+        var lifetime = (long)await redis.Database.ExecuteAsync("PTTL", counter);
+        Assert.InRange(lifetime, (long)CnetRedisLifetime.TotalMilliseconds - 60_000, (long)CnetRedisLifetime.TotalMilliseconds);
+
+        await redelivered.CompleteAsync(CancellationToken.None);
+
+        var keys = await redis.Database.ExecuteAsync("KEYS", "attempts:attempt:*");
+        Assert.Empty((string[])keys!);
+    }
+
+    private static readonly TimeSpan CnetRedisLifetime = TimeSpan.FromHours(24);
+
+    private static async Task<UpdateLease?> WaitForLeaseAsync(RedisUpdateChannel channel, CancellationTokenSource cancellation)
+    {
+        var started = Environment.TickCount64;
+        while (Environment.TickCount64 - started < 8000)
+        {
+            var lease = await channel.DequeueAsync(cancellation.Token);
+            if (lease is not null)
+            {
+                return lease;
+            }
+        }
+
+        return null;
+    }
+
+    [SkippableFact]
     public async Task ChannelClaimsStalePendingAcrossAllPages()
     {
         Skip.If(!redis.Available, redis.SkipReason);
@@ -209,8 +271,22 @@ public sealed class RedisTests(RedisFixture redis) : IClassFixture<RedisFixture>
 
         Assert.True(elapsed >= 40, $"expected the second send to wait, waited {elapsed}ms");
 
+        // A long interval on a different chat, so the window cannot expire before cancellation
+        // fires: otherwise the assertion races the 60 ms window above under load.
+        var longInterval = new RedisOutboundThrottle(
+            redis.Connection,
+            redisOptions,
+            Options.Create(new CnetOptions
+            {
+                EnableOutboundThrottle = true,
+                OutboundPerChatIntervalMilliseconds = 5000,
+                OutboundGlobalPerSecond = 100,
+            }));
+
+        await longInterval.WaitAsync(2);
+
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(20));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => throttle.WaitAsync(1, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => longInterval.WaitAsync(2, cancellation.Token));
 
         var keys = redis.GetServer().Keys(pattern: "cnet:*").Select(key => key.ToString()).ToArray();
         Assert.Contains("cnet:{throttle}:global", keys);
@@ -284,4 +360,85 @@ public sealed class RedisTests(RedisFixture redis) : IClassFixture<RedisFixture>
             From = new User { Id = chatId, FirstName = "Test" },
             MediaGroupId = group,
         };
+
+    [SkippableFact]
+    public async Task EnqueueWritesTheVersionedEnvelopeAndReadsLegacyEntries()
+    {
+        Skip.If(!redis.Available, redis.SkipReason);
+        await redis.FlushAsync();
+
+        var options = Options.Create(new CnetRedisOptions
+        {
+            StreamName = "updates",
+            ConsumerGroup = "workers",
+            StreamMaxLength = 1000,
+        });
+        var channel = new RedisUpdateChannel(redis.Connection, options, NullLogger<RedisUpdateChannel>.Instance);
+
+        // one payload written by this build, one written by 1.8
+        await channel.EnqueueAsync(SampleUpdate(2), CancellationToken.None);
+        await redis.Database.StreamAddAsync("updates", [new NameValueEntry("u", SerializeUpdate(1))]);
+
+        var entries = await redis.Database.StreamRangeAsync("updates");
+        var written = entries.Single(entry => RedisPayloads.VersionOf(entry["u"].ToString()) == RedisPayloads.CurrentVersion);
+        Assert.StartsWith("{\"v\":1,\"u\":", written["u"].ToString(), StringComparison.Ordinal);
+
+        var seen = new List<int>();
+        while (seen.Count < 2)
+        {
+            var lease = await channel.DequeueAsync(CancellationToken.None);
+            Assert.NotNull(lease);
+            seen.Add(lease.Update.Id);
+            await lease.CompleteAsync();
+        }
+
+        Assert.Equal([1, 2], seen.Order());
+        channel.Dispose();
+    }
+
+    private static Update SampleUpdate(int id) => new()
+    {
+        Id = id,
+        Message = new Message
+        {
+            Id = id,
+            Date = DateTime.UtcNow,
+            Chat = new Chat { Id = 100, Type = Telegram.Bot.Types.Enums.ChatType.Private },
+            Text = "u" + id,
+        },
+    };
+
+    [SkippableFact]
+    public async Task AlbumStoreReadsBothTheEnvelopeAndAPreVersionedItem()
+    {
+        Skip.If(!redis.Available, redis.SkipReason);
+        await redis.FlushAsync();
+
+        var options = Options.Create(new CnetRedisOptions { KeyPrefix = "cnet:" });
+        var store = new RedisAlbumStore(redis.Connection, options);
+        var database = redis.Database;
+
+        var versioned = SampleAlbumMessage(2, "g1");
+        await store.AddAsync(versioned, TimeSpan.Zero);
+
+        // a 1.8 payload, written the way the old store wrote it
+        var legacy = SampleAlbumMessage(1, "g1");
+        var legacyJson = JsonSerializer.Serialize(legacy, JsonBotSerializerContext.Default.Message);
+        await database.ListRightPushAsync("cnet::{album}:items:100:g1", legacyJson);
+        await database.SortedSetAddAsync("cnet::{album}:due", "100:g1", DateTimeOffset.UtcNow.AddMinutes(-1).ToUnixTimeMilliseconds());
+
+        var albums = await store.CollectDueAsync();
+
+        var collected = Assert.Single(albums);
+        Assert.Equal([1, 2], collected.Select(message => message.Id));
+    }
+
+    private static Message SampleAlbumMessage(int id, string group) => new()
+    {
+        Id = id,
+        Date = DateTime.UtcNow,
+        Chat = new Chat { Id = 100, Type = Telegram.Bot.Types.Enums.ChatType.Private },
+        MediaGroupId = group,
+        Photo = [new PhotoSize { FileId = "f" + id, FileUniqueId = "u" + id, Width = 10, Height = 10 }],
+    };
 }

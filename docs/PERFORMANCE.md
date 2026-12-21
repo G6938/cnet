@@ -195,6 +195,40 @@ object is built for the common case. A distributed channel still returns an
 iteration through `EnterAsync`; steady state reuses the gate for a chat that is
 already active.
 
+## Client engine versus Telegram.Bot
+
+Same fixtures, same stub transport, same warmup: only the request writer, the model layer and the
+response parser differ. Reproduce with
+`dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --filter '*ClientBenchmarks*' --job short`.
+
+| Scenario | Telegram.Bot | cnet engine | Delta |
+|---|---:|---:|---:|
+| `getMe` | 1.61 µs / 2.75 KB | **1.33 µs / 2.11 KB** | **−17% time, −23% alloc** |
+| `sendMessage` | 2.33 µs / 4.29 KB | **1.94 µs / 2.48 KB** | **−17% time, −42% alloc** |
+| `getUpdates` (2 updates) | 3.82 µs / 5.51 KB | **3.35 µs / 3.20 KB** | **−12% time, −42% alloc** |
+| parse one update (UTF-8 bytes) | **2.10 µs** / 2.34 KB | 2.42 µs / 1.75 KB | +15% time, **−25% alloc** |
+
+Read this honestly:
+
+- **The endpoint URI was the single biggest cost.** Rebuilding `https://api.telegram.org/bot<token>/<method>`
+  per call and re-parsing it cost 0.6–0.7 µs and ~0.4 KB. Caching one `Uri` per method name took
+  `getMe` from 2.06 µs to 1.33 µs and `sendMessage` from 2.83 µs to 1.94 µs. Telegram.Bot does the
+  same thing, which is why the gap was 26% and closed to zero once it was fixed.
+- **Reading the body through a pooled buffer instead of `DeserializeAsync`** saved another ~0.2 KB
+  per call: the response is read into an `ArrayPool<byte>` buffer sized from `Content-Length` and
+  parsed from a span, so the parser never grows its own stream buffer.
+- **Serialising the request through `SerializeToUtf8Bytes` was measured and reverted.** It looked
+  cheaper but allocated 0.45 KB more per send than `JsonContent`, because the latter reuses its
+  buffer writer. The table above is what survived measurement.
+- **Parsing is still 15% slower than Telegram.Bot while allocating a quarter less.** Measured
+  directly by `UpdateParseBenchmarks`: capturing unknown fields costs **0.53 µs and 1 KB per update**
+  (2.41 µs / 1792 B versus 1.87 µs / 744 B for a model that drops them). That is the price of
+  `[JsonExtensionData]` on `BotUpdate`/`BotMessage`, and it buys forward compatibility: an update
+  from a Bot API newer than this build still round-trips unchanged.
+- At Telegram's rate limits (30 messages per second per bot) this is 0.6 ms of CPU per minute for
+  parsing. The trade is worth stating, not hiding, and a lossy fast mode is the next lever if a bot
+  ever parses thousands of updates per second.
+
 ## Native AOT
 
 `IsAotCompatible` is on for every package and the analyzer is clean, so trim and

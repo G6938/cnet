@@ -1,0 +1,14 @@
+{
+  "ok": true,
+  "result": {
+    "id": "cnet",
+    "user": {
+      "id": 7,
+      "is_bot": true,
+      "first_name": "cnet"
+    },
+    "user_chat_id": 7,
+    "date": 7,
+    "is_enabled": true
+  }
+}

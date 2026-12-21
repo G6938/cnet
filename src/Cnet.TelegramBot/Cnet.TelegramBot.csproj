@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Cnet.TelegramBot</RootNamespace>
+    <AssemblyName>Cnet.TelegramBot</AssemblyName>
+    <PackageId>cnet.telegrambot</PackageId>
+    <IsPackable>true</IsPackable>
+    <Description>Experimental adapter that runs the cnet engine behind ITelegramBotClient, converting updates and requests between the two model sets.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cnet.BotApi\Cnet.BotApi.csproj" />
+    <ProjectReference Include="..\Cnet\Cnet.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="../../docs/CONTRACTS.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Telegram.Bot" />
+  </ItemGroup>
+
+</Project>

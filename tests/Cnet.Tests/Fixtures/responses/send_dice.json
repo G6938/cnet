@@ -1,0 +1,22 @@
+{
+  "ok": true,
+  "result": {
+    "message_id": 64,
+    "from": {
+      "id": 100000000,
+      "is_bot": true,
+      "first_name": "cnet",
+      "username": "cnet_bot"
+    },
+    "chat": {
+      "id": 100000001,
+      "first_name": "Ada",
+      "type": "private"
+    },
+    "date": 1766310020,
+    "dice": {
+      "emoji": "\ud83c\udfb2",
+      "value": 4
+    }
+  }
+}
