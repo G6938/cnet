@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "result": {
+    "id": 100,
+    "is_bot": false,
+    "first_name": "Ada"
+  }
+}

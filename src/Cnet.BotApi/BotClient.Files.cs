@@ -1,4 +1,3 @@
-using System.Net.Http.Headers;
 using System.Text.Json.Serialization;
 
 namespace Cnet.BotApi;
@@ -9,26 +8,6 @@ public sealed partial class BotClient
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(fileId);
         return SendAsync("getFile", new GetFileRequest(fileId), FileJsonContext.Default.GetFileRequest, FileJsonContext.Default.ApiResponseBotFile, cancellationToken);
-    }
-
-    public async Task<BotMessage> SendDocumentAsync(long chatId, Stream document, string fileName, string? caption = null, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(document);
-        ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        using var form = new MultipartFormDataContent();
-        form.Add(new StringContent(chatId.ToString(System.Globalization.CultureInfo.InvariantCulture)), "chat_id");
-        if (caption is not null) form.Add(new StringContent(caption), "caption");
-        using var content = new StreamContent(new NonDisposingStream(document));
-        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-        form.Add(content, "document", fileName);
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(_baseUri.AbsoluteUri.TrimEnd('/') + "/bot" + _token + "/sendDocument")) { Content = form };
-        using var response = await SendFileRequestAsync(request, cancellationToken).ConfigureAwait(false);
-        await using var body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        var result = await System.Text.Json.JsonSerializer.DeserializeAsync(body, FileJsonContext.Default.ApiResponseBotMessage, cancellationToken).ConfigureAwait(false);
-        if (result is null) throw new InvalidDataException("Empty Telegram response.");
-        if (!result.Ok) throw new BotApiException(result.ErrorCode, result.Description, result.Parameters?.RetryAfter);
-        if (!response.IsSuccessStatusCode || result.Result is null) throw new InvalidDataException("Invalid Telegram response.");
-        return result.Result;
     }
 
     public async Task DownloadFileAsync(string filePath, Stream destination, CancellationToken cancellationToken = default)

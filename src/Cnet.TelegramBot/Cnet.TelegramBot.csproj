@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Cnet.TelegramBot</RootNamespace>
+    <AssemblyName>Cnet.TelegramBot</AssemblyName>
+    <PackageId>cnet.telegrambot</PackageId>
+    <Title>cnet engine for ITelegramBotClient</Title>
+    <Description>Runs the cnet runtime on the cnet Bot API engine instead of Telegram.Bot. Call UseCnetTransport() to switch transport without touching handlers; the adapter maps the five update kinds and 37 request shapes the runtime routes, forwards the remaining documented methods through a raw path, and refuses any call it cannot carry instead of dropping it.</Description>
+    <PackageIcon>logo.png</PackageIcon>
+    <PackageTags>telegram;bot;telegram-bot;adapter;transport;engine</PackageTags>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cnet.BotApi\Cnet.BotApi.csproj" />
+    <ProjectReference Include="..\Cnet\Cnet.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Telegram.Bot" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\docs\PACKAGE_README.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\assets\logo.png" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>

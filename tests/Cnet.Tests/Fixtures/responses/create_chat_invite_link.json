@@ -1,0 +1,9 @@
+{
+  "ok": true,
+  "result": {
+    "invite_link": "https://t.me/+abc",
+    "creates_join_request": false,
+    "name": "campaign",
+    "member_limit": 10
+  }
+}

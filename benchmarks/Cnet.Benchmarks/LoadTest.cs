@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using Cnet.DependencyInjection;
 using Cnet.Pipeline;
+using Cnet.TelegramBot;
 using Cnet.Testing;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -28,10 +29,11 @@ internal static class LoadTest
         var completed = 0;
         var failures = 0;
         var http = args.Length > 4 && args[4] == "--http";
+        var engine = args.Contains("--engine", StringComparer.Ordinal);
         await using var api = http ? await StartLocalApiAsync().ConfigureAwait(false) : null;
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddCnet(o =>
+        var cnet = services.AddCnet(o =>
         {
             o.BotToken = "123456:bench";
             o.ApiBaseUrl = api?.Urls.Single();
@@ -51,7 +53,13 @@ internal static class LoadTest
             times[id] = Stopwatch.GetTimestamp() - times[id];
             Interlocked.Increment(ref completed);
         });
-        if (!http)
+        if (engine)
+        {
+            // Cnet.TelegramBot is not a package dependency of the benchmarks; the engine is reached
+            // through the same seam the runtime uses.
+            cnet.UseCnetTransport(http ? null : new HttpClient(new NullHandler()));
+        }
+        else if (!http)
         {
             services.AddSingleton<ITelegramBotClient>(new FakeBotClient { RecordRequests = false });
         }
@@ -94,7 +102,20 @@ internal static class LoadTest
 
         Array.Sort(times);
         double Ms(double percentile) => times[(int)Math.Ceiling(count * percentile) - 1] * 1000d / Stopwatch.Frequency;
-        Console.WriteLine(FormattableString.Invariant($"http={http} updates={completed} workers={workers} chats={chats} FIFO_errors={failures} seconds={elapsed.TotalSeconds:F3} updates/s={count / elapsed.TotalSeconds:F0} p50_ms={Ms(.50):F3} p95_ms={Ms(.95):F3} p99_ms={Ms(.99):F3} start_RSS_MiB={startRam / 1048576d:F1} sampled_peak_RSS_MiB={peak / 1048576d:F1}"));
+        Console.WriteLine(FormattableString.Invariant($"engine={engine} http={http} updates={completed} workers={workers} chats={chats} FIFO_errors={failures} seconds={elapsed.TotalSeconds:F3} updates/s={count / elapsed.TotalSeconds:F0} p50_ms={Ms(.50):F3} p95_ms={Ms(.95):F3} p99_ms={Ms(.99):F3} start_RSS_MiB={startRam / 1048576d:F1} sampled_peak_RSS_MiB={peak / 1048576d:F1}"));
+    }
+
+    /// <summary>Serves every request without touching the network, for the engine path without --http.</summary>
+    private sealed class NullHandler : HttpMessageHandler
+    {
+        private static readonly byte[] Body =
+            """{"ok":true,"result":{"message_id":10000,"date":1700000000,"chat":{"id":1,"type":"private"},"text":"ok"}}"""u8.ToArray();
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            => Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(Body),
+            });
     }
 
     private static async Task<WebApplication> StartLocalApiAsync()

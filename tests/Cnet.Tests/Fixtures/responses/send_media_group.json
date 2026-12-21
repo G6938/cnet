@@ -1,0 +1,55 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "message_id": 51,
+      "from": {
+        "id": 100000000,
+        "is_bot": true,
+        "first_name": "cnet",
+        "username": "cnet_bot"
+      },
+      "chat": {
+        "id": 100000001,
+        "first_name": "Ada",
+        "type": "private"
+      },
+      "date": 1766310008,
+      "media_group_id": "13579309885231724",
+      "photo": [
+        {
+          "file_id": "AgACAgQAAxkBAAIC",
+          "file_unique_id": "AQADAgQAAx",
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "caption": "first"
+    },
+    {
+      "message_id": 52,
+      "from": {
+        "id": 100000000,
+        "is_bot": true,
+        "first_name": "cnet",
+        "username": "cnet_bot"
+      },
+      "chat": {
+        "id": 100000001,
+        "first_name": "Ada",
+        "type": "private"
+      },
+      "date": 1766310009,
+      "media_group_id": "13579309885231724",
+      "photo": [
+        {
+          "file_id": "AgACAgQAAxkBAAID",
+          "file_unique_id": "AQADAgQAAy",
+          "width": 320,
+          "height": 240
+        }
+      ],
+      "caption": "second"
+    }
+  ]
+}

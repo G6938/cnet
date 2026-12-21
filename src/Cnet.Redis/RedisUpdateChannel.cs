@@ -45,7 +45,7 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
         ArgumentNullException.ThrowIfNull(update);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var payload = JsonSerializer.Serialize(update, JsonBotSerializerContext.Default.Update);
+        var payload = RedisPayloads.WriteUpdate(update);
 
         await _connection.GetDatabase().StreamAddAsync(
             _options.StreamName,
@@ -70,14 +70,14 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
 
             if (_buffer.TryDequeue(out var entry))
             {
-                return CreateLease(entry);
+                return await CreateLeaseAsync(entry).ConfigureAwait(false);
             }
 
             await FillBufferAsync(cancellationToken).ConfigureAwait(false);
 
             if (_buffer.TryDequeue(out entry))
             {
-                return CreateLease(entry);
+                return await CreateLeaseAsync(entry).ConfigureAwait(false);
             }
 
             if (!await DelayAsync(cancellationToken).ConfigureAwait(false))
@@ -95,8 +95,39 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
 
     public void Dispose() => _fetchGate.Dispose();
 
-    private UpdateLease CreateLease((RedisValue Id, Update Update) entry)
-        => new(entry.Update, _ => AcknowledgeAsync(entry.Id));
+    private async ValueTask<UpdateLease> CreateLeaseAsync((RedisValue Id, Update Update) entry)
+    {
+        var attempts = await CountDeliveryAsync(entry.Id).ConfigureAwait(false);
+        return new UpdateLease(entry.Update, _ => AcknowledgeAsync(entry.Id), attempts);
+    }
+
+    /// <summary>
+    /// Counts this delivery so the attempt cap survives a restart and holds across replicas: the
+    /// counter lives beside the stream, not in a worker's memory.
+    /// </summary>
+    private async ValueTask<int> CountDeliveryAsync(RedisValue entryId)
+    {
+        try
+        {
+            var database = _connection.GetDatabase();
+            var key = DeliveryKey(entryId);
+            // INCR first, then refresh the lifetime: a counter that outlives a restart must also
+            // outlive a slow retry loop, so every delivery pushes the expiry out again.
+            var attempts = await database.StringIncrementAsync(key).ConfigureAwait(false);
+            await database.KeyExpireAsync(key, _options.AttemptLifetime).ConfigureAwait(false);
+
+            return (int)attempts;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // A counter that cannot be written must not stop delivery; the processor falls back to
+            // counting in memory, which is what this path would have done anyway.
+            _logger.DeliveryCountFailed(exception);
+            return 0;
+        }
+    }
+
+    private RedisKey DeliveryKey(RedisValue entryId) => $"{_options.KeyPrefix}:attempt:{entryId}";
 
     private async Task<bool> EnsureGroupAsync(CancellationToken cancellationToken)
     {
@@ -271,22 +302,17 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
                 continue;
             }
 
-            Update? update;
-            try
+            if (!RedisPayloads.TryReadUpdate(payload.ToString(), out var update, out var legacy) || update is null)
             {
-                update = JsonSerializer.Deserialize(payload.ToString(), JsonBotSerializerContext.Default.Update);
-            }
-            catch (JsonException exception)
-            {
-                _logger.StreamPayloadInvalid(exception);
+                _logger.StreamPayloadInvalid();
                 await AcknowledgeAsync(entry.Id).ConfigureAwait(false);
                 continue;
             }
 
-            if (update is null)
+            if (legacy)
             {
-                await AcknowledgeAsync(entry.Id).ConfigureAwait(false);
-                continue;
+                // Pre-1.8 payloads stay readable; the counter is the upgrade signal to watch.
+                _logger.StreamLegacyPayload();
             }
 
             _buffer.Enqueue((entry.Id, update));
@@ -297,9 +323,13 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
     {
         try
         {
-            await _connection.GetDatabase()
+            var database = _connection.GetDatabase();
+            await database
                 .StreamAcknowledgeAsync(_options.StreamName, _options.ConsumerGroup, entryId)
                 .ConfigureAwait(false);
+
+            // The update is done, so its delivery counter has nothing left to describe.
+            await database.KeyDeleteAsync(DeliveryKey(entryId)).ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -329,6 +359,9 @@ internal static partial class RedisUpdateChannelLog
     [LoggerMessage(EventId = 2, Level = LogLevel.Warning, Message = "Acknowledging a stream entry failed")]
     internal static partial void StreamAckFailed(this ILogger logger, Exception exception);
 
+    [LoggerMessage(EventId = 10, Level = LogLevel.Warning, Message = "Counting a delivery failed; the attempt cap falls back to the worker's own count")]
+    internal static partial void DeliveryCountFailed(this ILogger logger, Exception exception);
+
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Claiming stale pending entries failed")]
     internal static partial void StreamClaimFailed(this ILogger logger, Exception exception);
 
@@ -336,5 +369,8 @@ internal static partial class RedisUpdateChannelLog
     internal static partial void StreamGroupFailed(this ILogger logger, Exception exception);
 
     [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Discarding a malformed stream entry")]
-    internal static partial void StreamPayloadInvalid(this ILogger logger, Exception exception);
+    internal static partial void StreamPayloadInvalid(this ILogger logger);
+
+    [LoggerMessage(EventId = 6, Level = LogLevel.Information, Message = "Reading a pre-1.8 stream payload; it will be rewritten in the current format on the next enqueue")]
+    internal static partial void StreamLegacyPayload(this ILogger logger);
 }
