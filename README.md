@@ -503,13 +503,13 @@ disposed after its update.
 
 The following measurements compare the recorded phase-one pipeline with the
 current lazy-scope pipeline. Both include creation of an update, chat isolation,
-replay protection and a fake Telegram client. Lower is better. The baseline
+replay protection and an in-process test client. Lower is better. The baseline
 is a historical recording, not an executable 1.7 benchmark in this repository.
 
 ```mermaid
 xychart-beta
     title "Allocated bytes per update"
-    x-axis ["Command, no reply", "Command, fake reply"]
+    x-axis ["Command, no reply", "Command, reply"]
     y-axis "Bytes" 0 --> 3000
     bar [1016, 2728]
     bar [472, 1896]
@@ -522,14 +522,14 @@ and machine extraction.
 | Workload | Phase one | Current | Allocation change |
 |---|---:|---:|---:|
 | Command without reply | 1,016 B/update | 472 B/update | -53.5% |
-| Command with simulated reply | 2,728 B/update | 1,896 B/update | -30.5% |
+| Command with reply | 2,728 B/update | 1,896 B/update | -30.5% |
 
 For context, the current ShortRun measured 354.6 ns per command without a
-reply and 1,112.2 ns with a simulated reply. The latter had a wide confidence
+reply and 1,112.2 ns with a reply. The latter had a wide confidence
 interval and should not be used to claim a speedup. Measurements were taken
 on an Apple M5 with .NET 10.0.5 and BenchmarkDotNet 0.15.8, with three warmup
-and three measured iterations. They report managed allocations in a synthetic
-local workload; they do not measure Telegram network latency or process RAM.
+and three measured iterations. They report managed allocations in a local
+benchmark workload; they do not measure Telegram network latency or process RAM.
 
 Reproduce the current measurement with:
 
