@@ -1,83 +1,83 @@
 # Contributing to cnet
 
-Thanks for your interest in improving cnet. This guide covers everything you
-need to get set up, make a change, and open a pull request.
+Thanks for helping improve cnet. This guide covers the development setup,
+checks, and pull request workflow.
 
 ## Quick start
+
+Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0),
+then clone and build the repository:
 
 ```bash
 git clone https://github.com/G6938/cnet.git
 cd cnet
-dotnet build
-dotnet test
+dotnet restore
+dotnet build --configuration Release --no-restore
+dotnet test --configuration Release --no-build
 ```
 
-You need the [.NET 9 SDK](https://dotnet.microsoft.com/download/dotnet/9.0).
-
-> [!NOTE]
-> Tests live in a local-only solution. Use `cnet.local.slnx` to build and run
-> them; the tracked `cnet.slnx` contains only the shippable packages.
+The tracked `cnet.slnx` includes the library projects, benchmarks, and tests.
+Redis integration tests start a local `redis-server` when one is available and
+are skipped otherwise. Install Redis to run the full integration suite; CI
+installs it on Linux. No Telegram bot token is required for the test suite.
 
 ## Project layout
 
-| Path | What it is |
-|------|------------|
-| `src/Cnet` | Core toolkit: client, routing, pipeline, sessions, polling |
-| `src/Cnet.AspNetCore` | ASP.NET Core webhook endpoint |
-| `src/Cnet.Redis` | Durable queue, distributed throttle, replay guard, sessions, albums |
-| `src/Cnet.Metrics` | OpenTelemetry-compatible metrics |
-| `src/Cnet.Testing` | Test harness with a fake bot client |
-| `samples/EchoBot` | A complete runnable example bot |
-| `tests/` | Unit and integration tests |
+| Path | Purpose |
+|---|---|
+| `src/Cnet` | Core client, routing, middleware, sessions, and polling |
+| `src/Cnet.AspNetCore` | ASP.NET Core webhook integration |
+| `src/Cnet.Redis` | Redis queue, rate limiting, sessions, and albums |
+| `src/Cnet.Metrics` | Metrics integration |
+| `src/Cnet.Testing` | Utilities for testing bot handlers |
+| `src/Cnet.Compiler` | Command handler source generator |
+| `src/Cnet.BotApi` | Experimental standalone Bot API client |
+| `samples/EchoBot` | Hosted bot example |
+| `samples/StandaloneBotApi` | Standalone client example |
+| `tests/Cnet.Tests` | Unit and integration tests |
+| `benchmarks/Cnet.Benchmarks` | Performance and load benchmarks |
 
 ## How to contribute
 
-1. **Open an issue first** for anything non-trivial, so we can agree on the
-   approach before you write code.
-2. **Fork and branch** from `main`: `git checkout -b fix/short-description`.
-3. **Make your change**, with tests.
-4. **Run the checks** below until they pass.
-5. **Open a pull request** against `main` using the template. Keep it focused —
-   one change per pull request gets reviewed fastest.
+1. Open an issue for a substantial change so maintainers can discuss the approach.
+2. Fork the repository and create a branch from `main`.
+3. Make the change and add tests where they provide meaningful coverage.
+4. Run the checks above and any tests relevant to the change.
+5. Open a focused pull request against `main` and describe the behavior and validation.
 
-## Before you push
+## Performance changes
 
-```bash
-dotnet build              # must succeed with zero warnings
-dotnet test cnet.local.slnx
-```
-
-> [!IMPORTANT]
-> The build treats warnings as errors and runs the .NET analyzers. A change
-> that introduces a warning will not build.
+Run the relevant BenchmarkDotNet scenarios in Release mode and report the
+workload, environment, commands, and results. The [performance guide](docs/PERFORMANCE.md)
+contains reproduction commands and explains the limits of existing measurements.
+Avoid comparing runs with different workloads as if they were equivalent.
 
 ## Coding standards
 
-- **Everything is async.** No `.Result`, `.Wait()`, or `Thread.Sleep` in
-  library code.
-- **No comments.** The codebase is intentionally comment-free — write code that
-  explains itself through naming and structure.
-- **Tests are required.** Every bug fix needs a regression test that fails
-  without the fix; every feature needs coverage.
-- **Logging** uses source-generated `[LoggerMessage]` methods only.
-- **No new dependencies** in `src/Cnet` without discussing it in an issue first.
-  The core depends only on `Telegram.Bot` and the `Microsoft.Extensions.*`
-  abstractions.
+- Follow `.editorconfig` and the existing public API conventions.
+- Prefer asynchronous I/O and propagate cancellation where appropriate.
+- Add focused regression tests for fixes and behavioral coverage for features.
+- Use source-generated `[LoggerMessage]` methods for library logging and keep
+  credentials and sensitive request URLs out of logs.
+- Keep dependencies small and discuss significant new core dependencies in an issue.
+- Explain non-obvious behavior in code comments when it helps maintainers.
+
+The build enables .NET analyzers and treats warnings as errors for the library
+projects. CI builds and tests on Linux, Windows, and macOS.
 
 ## Commit messages
 
-Use the imperative mood and keep the subject under 72 characters. Reference the
-issue in the body when there is one.
+Use the imperative mood and keep the subject under 72 characters. Reference
+an issue in the body when applicable.
 
-```
+```text
 Fix overflow in outbound throttle first-send path
 
 Fixes #12.
 ```
 
-> [!WARNING]
-> Never commit a bot token, secret, or `.env` file. If you leak a token, revoke
-> it in @BotFather immediately.
+Never commit a bot token, secret, or `.env` file. If a bot token is exposed,
+revoke it through @BotFather immediately.
 
 ## Security issues
 
