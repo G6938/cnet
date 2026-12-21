@@ -384,8 +384,8 @@ and use that URL as `PublicUrl`.
 cnet wraps the common operations; everything else is one call away with the
 same automatic retry:
 
-Every context exposes `Bot` — the raw `ITelegramBotClient` with all 180+ Bot
-API methods and full IntelliSense:
+Every context exposes `Bot` — the raw `ITelegramBotClient` with all 194
+documented Bot API 10.5 methods and full IntelliSense:
 
 ```csharp
 // Direct access to any method, with IntelliSense on the Bot property:
@@ -399,9 +399,22 @@ await msg.Client.ExecuteAsync((bot, ct) => bot.SendDice(chatId, cancellationToke
 
 ## Bot API 10.5 support
 
-cnet is built on the latest `Telegram.Bot`, so **every Bot API 10.5 feature is
-available**, including the June 2026 "Markup Revolution" and Guardian Bots.
-Convenience helpers are provided for the headline additions:
+The default transport is the latest `Telegram.Bot`, so **every Bot API 10.5
+feature is available**, including the June 2026 "Markup Revolution" and
+Guardian Bots. `cnet.botapi` carries the same surface as cnet's own client —
+194 documented methods and 442 model types generated from the reference — and
+`cnet.telegrambot` runs the identical runtime on it:
+
+```csharp
+builder.Services
+    .AddCnet(options => options.BotToken = token)
+    .UseCnetTransport()   // needs the cnet.telegrambot package
+    .OnCommand("start", cmd => cmd.ReplyAsync("Hi"));
+```
+
+Handlers, routing, sessions and the queue do not change between the two; only
+the transport does. Convenience helpers are provided for the headline
+additions:
 
 ```csharp
 // Rich messages: headings, lists, tables, LaTeX, media blocks, quotes, and more.
