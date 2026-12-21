@@ -69,8 +69,8 @@ public sealed class ChatParityTests
             await SendOnEngineAsync(client, method);
 
             Assert.Equal(
-                Normalise(JsonDocument.Parse(telegram.Single(method).Body!).RootElement),
-                Normalise(JsonDocument.Parse(engineHandler.Single(method).Body!).RootElement));
+                Normalise(JsonElement.Parse(telegram.Single(method).Body!)),
+                Normalise(JsonElement.Parse(engineHandler.Single(method).Body!)));
         }
     }
 
@@ -156,8 +156,8 @@ public sealed class ChatParityTests
         await engineCall(new BotClient(Token, new HttpClient(engineHandler)));
 
         Assert.Equal(
-            Normalise(JsonDocument.Parse(telegram.Single(method).Body!).RootElement),
-            Normalise(JsonDocument.Parse(engineHandler.Single(method).Body!).RootElement));
+            Normalise(JsonElement.Parse(telegram.Single(method).Body!)),
+            Normalise(JsonElement.Parse(engineHandler.Single(method).Body!)));
     }
 
     private static RecordingHttpHandler Recording((string Method, string Fixture)[] routes) => RecordingHttpHandler.Serving(routes);

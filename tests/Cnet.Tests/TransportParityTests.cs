@@ -109,7 +109,7 @@ public sealed class TransportParityTests
 
         var bodies = handler.Requests
             .Where(request => request.Method == "sendMessage")
-            .Select(request => JsonDocument.Parse(request.Body!).RootElement.GetProperty("text").GetString())
+            .Select(request => JsonElement.Parse(request.Body!).GetProperty("text").GetString())
             .ToArray();
 
         Assert.Equal("name?", bodies[0]);
