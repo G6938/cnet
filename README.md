@@ -501,9 +501,10 @@ disposed after its update.
 
 ## Performance
 
-The following allocation measurements compare the recorded phase-one pipeline
-with the current lazy-scope pipeline. Both include creation of an update, chat
-isolation, replay protection, and a fake Telegram client. Lower is better.
+The following measurements compare the recorded phase-one pipeline with the
+current lazy-scope pipeline. Both include creation of an update, chat isolation,
+replay protection and a fake Telegram client. Lower is better. The baseline
+is a historical recording, not an executable 1.7 benchmark in this repository.
 
 ```mermaid
 xychart-beta
@@ -515,9 +516,28 @@ xychart-beta
 ```
 
 The first bar in each group is the phase-one measurement; the second is the
-current measurement. The current run used BenchmarkDotNet ShortRun on an Apple
-M5 with .NET 10.0.5. This measures managed allocations in a synthetic local
-workload, not end-to-end Telegram latency or process RAM.
+current measurement. The exact values are listed below for accessible reading
+and machine extraction.
+
+| Workload | Phase one | Current | Allocation change |
+|---|---:|---:|---:|
+| Command without reply | 1,016 B/update | 472 B/update | -53.5% |
+| Command with simulated reply | 2,728 B/update | 1,896 B/update | -30.5% |
+
+For context, the current ShortRun measured 354.6 ns per command without a
+reply and 1,112.2 ns with a simulated reply. The latter had a wide confidence
+interval and should not be used to claim a speedup. Measurements were taken
+on an Apple M5 with .NET 10.0.5 and BenchmarkDotNet 0.15.8, with three warmup
+and three measured iterations. They report managed allocations in a synthetic
+local workload; they do not measure Telegram network latency or process RAM.
+
+Reproduce the current measurement with:
+
+```bash
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- \
+  --filter '*PipelineBenchmarks.LazyCommandRouteOnly*' '*PipelineBenchmarks.LazyCommandUpdate*' \
+  --job short --iterationTime 160
+```
 
 See [measurements and reproduction commands](docs/PERFORMANCE.md) for
 dispatch costs, the direct Telegram.Bot comparison and load tests with a local
