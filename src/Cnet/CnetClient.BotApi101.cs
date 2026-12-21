@@ -5,10 +5,13 @@ namespace Cnet;
 
 public sealed partial class CnetClient
 {
-    public Task<Message> SendRichMessageAsync(long chatId, InputRichMessage richMessage, CancellationToken cancellationToken = default)
+    public async Task<Message> SendRichMessageAsync(long chatId, InputRichMessage richMessage, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(richMessage);
-        return ExecuteAsync((bot, ct) => bot.SendRichMessage(chatId, richMessage, cancellationToken: ct), cancellationToken);
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
+        return await ExecuteAsync(
+            (bot, ct) => bot.SendRichMessage(chatId, richMessage, cancellationToken: ct),
+            cancellationToken).ConfigureAwait(false);
     }
 
     public Task AnswerJoinRequestQueryAsync(string joinRequestQueryId, string result, CancellationToken cancellationToken = default)

@@ -6,6 +6,7 @@
     <PackageId>cnet.aspnetcore</PackageId>
     <Description>ASP.NET Core webhook integration for the cnet Telegram toolkit: secure webhook endpoint with secret-token validation and automatic webhook registration.</Description>
     <PackageIcon>logo.png</PackageIcon>
+    <IsAotCompatible>true</IsAotCompatible>
     <PackageTags>telegram;bot;webhook;aspnetcore</PackageTags>
   </PropertyGroup>
 

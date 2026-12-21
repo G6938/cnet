@@ -1,5 +1,4 @@
 using Cnet.Pipeline;
-using Cnet.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Telegram.Bot;
@@ -77,8 +76,8 @@ public sealed class BotTestHarness : IAsyncDisposable
 
         await using var scope = _provider.CreateAsyncScope();
         var client = scope.ServiceProvider.GetRequiredService<CnetClient>();
-        var context = new UpdateContext(update, client, scope.ServiceProvider, CancellationToken.None);
         var pipeline = scope.ServiceProvider.GetRequiredService<UpdatePipeline>();
+        var context = pipeline.CreateContext(update, client, scope.ServiceProvider, CancellationToken.None);
         await pipeline.ExecuteAsync(context).ConfigureAwait(false);
     }
 

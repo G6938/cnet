@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>cnet.BotApi</PackageId>
+    <Description>Standalone Telegram Bot API client for cnet.</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../samples/StandaloneBotApi/README.md" Pack="true" PackagePath="README.md" />
+  </ItemGroup>
+</Project>

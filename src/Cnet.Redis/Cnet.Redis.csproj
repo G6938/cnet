@@ -6,6 +6,7 @@
     <PackageId>cnet.redis</PackageId>
     <Description>Redis backing for the cnet Telegram toolkit: durable update queue (Redis Streams), distributed replay protection, and shared session storage — everything a multi-instance bot needs.</Description>
     <PackageIcon>logo.png</PackageIcon>
+    <IsAotCompatible>true</IsAotCompatible>
     <PackageTags>telegram;bot;redis;distributed;queue;session</PackageTags>
   </PropertyGroup>
 

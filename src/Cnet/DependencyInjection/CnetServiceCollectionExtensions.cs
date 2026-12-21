@@ -5,6 +5,7 @@ using Cnet.Routing;
 using Cnet.Sessions;
 using Cnet.Text;
 using Cnet.Throttling;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -26,6 +27,14 @@ public static class CnetServiceCollectionExtensions
             .Validate(options => !string.IsNullOrWhiteSpace(options.BotToken), "CnetOptions.BotToken is required.")
             .Validate(options => options.UpdateQueueCapacity > 0, "CnetOptions.UpdateQueueCapacity must be positive.")
             .Validate(options => options.WorkerConcurrency > 0, "CnetOptions.WorkerConcurrency must be positive.")
+            .Validate(options => options.MaxSendAttempts >= 1, "CnetOptions.MaxSendAttempts must be at least 1.")
+            .Validate(options => options.PollingTimeoutSeconds >= 0, "CnetOptions.PollingTimeoutSeconds must not be negative.")
+            .Validate(options => !options.EnableOutboundThrottle || options.OutboundGlobalPerSecond >= 1, "CnetOptions.OutboundGlobalPerSecond must be at least 1.")
+            .Validate(options => options.OutboundPerChatIntervalMilliseconds >= 0, "CnetOptions.OutboundPerChatIntervalMilliseconds must not be negative.")
+            .Validate(options => options.AlbumFlushDelayMilliseconds >= 0, "CnetOptions.AlbumFlushDelayMilliseconds must not be negative.")
+            .Validate(
+                options => string.IsNullOrWhiteSpace(options.ApiBaseUrl) || Uri.TryCreate(options.ApiBaseUrl, UriKind.Absolute, out _),
+                "CnetOptions.ApiBaseUrl must be an absolute URI.")
             .ValidateOnStart();
 
         services
@@ -38,7 +47,7 @@ public static class CnetServiceCollectionExtensions
             .AddTypedClient<ITelegramBotClient>((httpClient, provider) =>
             {
                 var options = provider.GetRequiredService<IOptions<CnetOptions>>().Value;
-                return new TelegramBotClient(new TelegramBotClientOptions(options.BotToken, options.ApiBaseUrl), httpClient);
+                return new TelegramBotClient(TelegramClientOptionsFactory.Create(options), httpClient);
             });
 
         services.TryAddSingleton<CnetClient>();
@@ -46,7 +55,7 @@ public static class CnetServiceCollectionExtensions
         services.TryAddSingleton<IOutboundThrottle, OutboundThrottle>();
         services.TryAddSingleton<ISessionStorage, InMemorySessionStorage>();
         services.TryAddSingleton<IUpdateChannel, BoundedUpdateChannel>();
-        services.TryAddScoped<UpdatePipeline>();
+        services.TryAddTransient<UpdatePipeline>(UpdatePipeline.Resolve);
         services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, UpdateProcessorService>());
 
         return new CnetBuilder(services);
@@ -89,41 +98,56 @@ public sealed class CnetBuilder(IServiceCollection services)
         return this;
     }
 
-    public CnetBuilder OnCommand<THandler>()
+    public CnetBuilder OnCommand<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>()
         where THandler : class, ICommandHandler
     {
-        Services.AddScoped<THandler>();
+        Services.TryAddScoped<THandler>();
         return OnCommand(THandler.Command, context =>
             context.Services.GetRequiredService<THandler>().HandleAsync(context));
     }
 
-    public CnetBuilder OnCallback<THandler>()
+    public CnetBuilder OnCallback<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>()
         where THandler : class, ICallbackHandler
     {
-        Services.AddScoped<THandler>();
+        Services.TryAddScoped<THandler>();
         return OnCallback(THandler.Prefix, context =>
             context.Services.GetRequiredService<THandler>().HandleAsync(context));
     }
 
-    public CnetBuilder OnMessage<THandler>()
+    public CnetBuilder OnMessage<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] THandler>()
         where THandler : class, IMessageHandler
     {
-        Services.AddScoped<THandler>();
+        Services.TryAddScoped<THandler>();
         return OnMessage(context =>
             context.Services.GetRequiredService<THandler>().HandleAsync(context));
     }
 
-    public CnetBuilder Use<TMiddleware>()
+    public CnetBuilder Use<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TMiddleware>()
         where TMiddleware : class, IUpdateMiddleware
     {
-        Services.AddScoped<IUpdateMiddleware, TMiddleware>();
+        Services.TryAddEnumerable(ServiceDescriptor.Scoped<IUpdateMiddleware, TMiddleware>());
+        return this;
+    }
+
+    public CnetBuilder UseChatIsolation()
+    {
+        Services.Configure<CnetOptions>(static options => options.OrderByChat = true);
+        Services.TryAddSingleton<ChatGatePool>();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, ChatIsolationMiddleware>());
+        return this;
+    }
+
+    public CnetBuilder UseLazyScopes()
+    {
+        var registrations = Services;
+        Services.TryAddSingleton(provider => new LazyUpdateScopes(provider, registrations));
         return this;
     }
 
     public CnetBuilder UseReplayGuard()
     {
         Services.TryAddSingleton<IReplayGuard, InMemoryReplayGuard>();
-        Services.AddScoped<IUpdateMiddleware, ReplayGuardMiddleware>();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, ReplayGuardMiddleware>());
         return this;
     }
 
@@ -161,7 +185,7 @@ public sealed class CnetBuilder(IServiceCollection services)
             registrations.Actions.Add(router => router.AddAlbumHandler(handler)));
         EnsureRouterConfigured();
         Services.TryAddSingleton<IAlbumStore, InMemoryAlbumStore>();
-        Services.AddScoped<IUpdateMiddleware, MediaGroupMiddleware>();
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, MediaGroupMiddleware>());
         Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AlbumFlushService>());
         return this;
     }
@@ -169,8 +193,9 @@ public sealed class CnetBuilder(IServiceCollection services)
     public CnetBuilder UseRateLimit(int updatesPerMinutePerUser)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(updatesPerMinutePerUser, 1);
-        Services.TryAddSingleton<IInboundRateLimiter>(new InboundRateLimitState(updatesPerMinutePerUser));
-        Services.AddScoped<IUpdateMiddleware, InboundRateLimitMiddleware>();
+        Services.RemoveAll<IInboundRateLimiter>();
+        Services.AddSingleton<IInboundRateLimiter>(new InboundRateLimitState(updatesPerMinutePerUser));
+        RegisterRateLimitMiddleware();
         return this;
     }
 
@@ -183,6 +208,21 @@ public sealed class CnetBuilder(IServiceCollection services)
         return this;
     }
 
+    private void RegisterRateLimitMiddleware()
+    {
+        for (var i = Services.Count - 1; i >= 0; i--)
+        {
+            var descriptor = Services[i];
+            if (descriptor.ServiceType == typeof(IUpdateMiddleware)
+                && descriptor.ImplementationType == typeof(InboundRateLimitMiddleware))
+            {
+                Services.RemoveAt(i);
+            }
+        }
+
+        Services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, InboundRateLimitMiddleware>());
+    }
+
     private void EnsureRouterConfigured()
     {
         Services.RemoveAll<CnetRouter>();
@@ -190,10 +230,7 @@ public sealed class CnetBuilder(IServiceCollection services)
         {
             var router = new CnetRouter();
             var registrations = provider.GetRequiredService<IOptions<RouterRegistrations>>().Value;
-            foreach (var action in registrations.Actions)
-            {
-                action(router);
-            }
+            router.RegisterBatch(registrations.Actions);
 
             return router;
         });

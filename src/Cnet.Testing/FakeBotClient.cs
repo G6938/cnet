@@ -14,6 +14,8 @@ public sealed class FakeBotClient : ITelegramBotClient
 
     public ConcurrentQueue<object> Requests { get; } = new();
 
+    public bool RecordRequests { get; init; } = true;
+
     public Func<object, object?>? Responder { get; set; }
 
     public bool LocalBotServer => false;
@@ -35,7 +37,11 @@ public sealed class FakeBotClient : ITelegramBotClient
     public Task<TResponse> SendRequest<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        Requests.Enqueue(request);
+        if (RecordRequests)
+        {
+            Requests.Enqueue(request);
+        }
+
         _ = OnMakingApiRequest;
         _ = OnApiResponseReceived;
 
@@ -58,7 +64,7 @@ public sealed class FakeBotClient : ITelegramBotClient
     private TResponse Default<TResponse>(object request)
     {
         if (request is GetMeRequest
-            && new User { Id = BotId, FirstName = "test", Username = "test_bot" } is TResponse me)
+            && new BotFullInfo { Id = BotId, FirstName = "test", Username = "test_bot" } is TResponse me)
         {
             return me;
         }
@@ -74,6 +80,15 @@ public sealed class FakeBotClient : ITelegramBotClient
             },
             var t when t == typeof(MessageId) => new MessageId { Id = Interlocked.Increment(ref _nextMessageId) },
             var t when t == typeof(MessageId[]) => new[] { new MessageId { Id = Interlocked.Increment(ref _nextMessageId) } },
+            var t when t == typeof(Message[]) => new[]
+            {
+                new Message
+                {
+                    Id = Interlocked.Increment(ref _nextMessageId),
+                    Date = DateTime.UtcNow,
+                    Chat = new Chat { Id = 1, Type = Telegram.Bot.Types.Enums.ChatType.Private },
+                },
+            },
             var t when t == typeof(Update[]) => Array.Empty<Update>(),
             _ => null,
         };

@@ -6,10 +6,10 @@
 [![NuGet](https://img.shields.io/nuget/v/cnet.svg)](https://www.nuget.org/packages/cnet)
 [![Downloads](https://img.shields.io/nuget/dt/cnet.svg)](https://www.nuget.org/packages/cnet)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/G6938/cnet/blob/main/LICENSE)
-![.NET 9](https://img.shields.io/badge/.NET-9.0-512BD4.svg)
-![Bot API 10.1](https://img.shields.io/badge/Bot%20API-10.1-2CA5E0.svg)
+![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4.svg)
+![Bot API 10.5](https://img.shields.io/badge/Bot%20API-10.5-2CA5E0.svg)
 
-Telegram bot toolkit for .NET 9 — strongly typed handlers, built-in flood
+Telegram bot toolkit for .NET 10 — strongly typed handlers, built-in flood
 control and automatic retry, sessions and FSM, media-group aggregation, long
 polling, and hardened webhooks.
 
@@ -61,7 +61,7 @@ app.MapCnetWebhook();
 
 - Typed turns: command, callback, message, and album handlers each receive a
   dedicated context with exactly the operations that interaction supports
-- Automatic retry on 429 (`retry_after` respected) and transient network errors
+- Automatic retry on 429 (`retry_after` respected); ambiguous transport failures are not retried by default
 - Proactive outbound throttle: 30 msg/s global, 1 msg/s per chat, on by default
 - Sessions and FSM with `OnState(...)` routing and pluggable storage
 - Media-group aggregation: whole albums arrive as one event
@@ -69,8 +69,8 @@ app.MapCnetWebhook();
 - Class-based handlers with constructor injection
 - Bounded update queue with backpressure and graceful shutdown
 - Wrappers for every common send and management operation, plus `ctx.Bot` for
-  direct IntelliSense access to all 180+ Bot API 10.1 methods (rich messages,
-  guardian bots, gifts, business accounts) with the same retry policy
+  direct IntelliSense access to all 180+ Bot API 10.5 methods (rich messages,
+  guardian bots, gifts, business accounts). Direct `ctx.Bot` calls use Telegram.Bot's own policy
 
 ## Documentation
 

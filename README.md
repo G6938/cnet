@@ -7,15 +7,16 @@
   <a href="https://www.nuget.org/packages/cnet"><img src="https://img.shields.io/nuget/v/cnet.svg" alt="NuGet"></a>
   <a href="https://www.nuget.org/packages/cnet"><img src="https://img.shields.io/nuget/dt/cnet.svg" alt="Downloads"></a>
   <a href="https://github.com/G6938/cnet/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License"></a>
-  <img src="https://img.shields.io/badge/.NET-9.0-512BD4.svg" alt=".NET 9">
-  <img src="https://img.shields.io/badge/Bot%20API-10.1-2CA5E0.svg" alt="Bot API 10.1">
+  <img src="https://img.shields.io/badge/.NET-10.0-512BD4.svg" alt=".NET 10">
+  <img src="https://img.shields.io/badge/Bot%20API-10.5-2CA5E0.svg" alt="Bot API 10.5">
+  <img src="https://img.shields.io/badge/Native%20AOT-ready-3DDC84.svg" alt="Native AOT ready">
 </p>
 
 <p align="center">
-  A Telegram bot toolkit for .NET 9. Strongly typed handlers, built-in flood
-  control and automatic retry, sessions and FSM, media-group aggregation,
-  long polling, and hardened webhooks — with full access to the latest
-  Telegram Bot API.
+  A Telegram bot toolkit for .NET 10. Strongly typed handlers, built-in flood
+  control and automatic retry, per-chat isolation, sessions and FSM,
+  media-group aggregation, long polling, and hardened webhooks — with full
+  access to the latest Telegram Bot API and a Native AOT friendly core.
 </p>
 
 ---
@@ -37,9 +38,11 @@
 - [Localization](#localization)
 - [Webhooks (production)](#webhooks-production)
 - [Full Bot API access](#full-bot-api-access)
-- [Bot API 10.1 support](#bot-api-101-support)
+- [Bot API 10.5 support](#bot-api-105-support)
 - [Scaling to multiple instances](#scaling-to-multiple-instances)
 - [Metrics](#metrics)
+- [Tracing](#tracing)
+- [Performance](#performance)
 - [Testing](#testing)
 - [Configuration reference](#configuration-reference)
 - [Contributing](#contributing)
@@ -333,7 +336,7 @@ services.AddCnet(o => o.BotToken = token)
     {
         texts.FallbackLocale = "en";
         texts.Add("en", "welcome", "Welcome, {0}!");
-        texts.Add("fa", "welcome", "خوش آمدی، {0}!");
+        texts.Add("es", "welcome", "Welcome, {0}!");
     })
     .OnCommand("start", cmd => cmd.ReplyAsync(cmd.T("welcome", cmd.From.FirstName)));
 ```
@@ -392,9 +395,9 @@ await msg.Bot.SendGift(userId, giftId);
 await msg.Client.ExecuteAsync((bot, ct) => bot.SendDice(chatId, cancellationToken: ct));
 ```
 
-## Bot API 10.1 support
+## Bot API 10.5 support
 
-cnet is built on the latest `Telegram.Bot`, so **every Bot API 10.1 feature is
+cnet is built on the latest `Telegram.Bot`, so **every Bot API 10.5 feature is
 available**, including the June 2026 "Markup Revolution" and Guardian Bots.
 Convenience helpers are provided for the headline additions:
 
@@ -414,7 +417,7 @@ await msg.Client.ExecuteAsync((bot, ct) =>
     bot.SendChatJoinRequestWebApp(chatId, userId, webAppQueryId, cancellationToken: ct));
 ```
 
-Supported 10.1 capabilities include multi-level headings, lists and task
+Supported 10.1+ capabilities include multi-level headings, lists and task
 lists, deeply nested inline formatting (spoiler, code, subscript,
 superscript), tables, media blocks, block and pull quotes, collapsible
 details, anchors, full LaTeX, maps, collages, slideshows, guardian-bot join
@@ -467,6 +470,58 @@ builder.Services
 
 Metrics: `cnet.updates.received`, `cnet.updates.processed`,
 `cnet.updates.failed`, and `cnet.update.duration` (ms).
+
+## Tracing
+
+Every processed update runs inside an `Activity` on the `Cnet` activity source
+(`cnet.update`, consumer span) tagged with `cnet.update.id`,
+`cnet.update.type`, and `cnet.chat.id`. Add `CnetDiagnostics.ActivitySource`
+to your OpenTelemetry tracer to get traces alongside your own spans — with no
+listener registered the instrumentation costs nothing.
+
+## Command generation and processing order
+
+The optional [cnet.Compiler](docs/COMPILER.md) analyzer discovers static
+`[BotCommand("start")]` methods in the bot project. Register them once with
+`.MapGeneratedCommands()`. [EchoBot](samples/EchoBot/Program.cs) combines
+a generated command with manual handlers.
+
+With `.UseChatIsolation()`, one hosted processor reads updates in dequeue order
+and runs one update at a time for each known chat, through middleware, handler,
+scope disposal and acknowledgement. Other chats can use the remaining workers.
+The scheduler limits outstanding work to the worker count plus at most 256
+queued items. No ordering is promised across replicas, Redis redeliveries,
+updates without a chat key, or direct calls to the pipeline. Order follows the
+queue, even if update IDs are out of sequence.
+
+`.UseLazyScopes()` defers scope creation until a handler accesses `Services`.
+It requires singleton middleware, router and client. Scoped handlers remain
+supported. Keep the default eager scope for scoped middleware. Each scope is
+disposed after its update.
+
+## Performance
+
+The following allocation measurements compare the recorded phase-one pipeline
+with the current lazy-scope pipeline. Both include creation of an update, chat
+isolation, replay protection, and a fake Telegram client. Lower is better.
+
+```mermaid
+xychart-beta
+    title "Allocated bytes per update"
+    x-axis ["Command, no reply", "Command, fake reply"]
+    y-axis "Bytes" 0 --> 3000
+    bar [1016, 2728]
+    bar [472, 1896]
+```
+
+The first bar in each group is the phase-one measurement; the second is the
+current measurement. The current run used BenchmarkDotNet ShortRun on an Apple
+M5 with .NET 10.0.5. This measures managed allocations in a synthetic local
+workload, not end-to-end Telegram latency or process RAM.
+
+See [measurements and reproduction commands](docs/PERFORMANCE.md) for
+dispatch costs, the direct Telegram.Bot comparison and load tests with a local
+HTTP endpoint. These tests run without Telegram credentials.
 
 ## Testing
 

@@ -46,7 +46,14 @@ public sealed class WebhookRegistrationService(
             catch (Exception exception) when (attempt < MaxAttempts)
             {
                 logger.WebhookAttemptFailed(exception, attempt, MaxAttempts);
-                await Task.Delay(RetryDelay, stoppingToken).ConfigureAwait(false);
+                try
+                {
+                    await Task.Delay(RetryDelay, stoppingToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                {
+                    return;
+                }
             }
             catch (Exception exception)
             {

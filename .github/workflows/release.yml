@@ -18,10 +18,16 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - name: Pack
-        run: dotnet pack --configuration Release --output artifacts
+        run: |
+          dotnet pack src/Cnet/Cnet.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.AspNetCore/Cnet.AspNetCore.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Redis/Cnet.Redis.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Metrics/Cnet.Metrics.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Testing/Cnet.Testing.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Compiler/Cnet.Compiler.csproj --configuration Release --output artifacts
 
       - name: Push to GitHub Packages
         run: >

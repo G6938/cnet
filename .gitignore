@@ -9,6 +9,5 @@ artifacts/
 *.env
 !.env.example
 
-# local-only test projects
-tests/
+BenchmarkDotNet.Artifacts/
 cnet.local.slnx

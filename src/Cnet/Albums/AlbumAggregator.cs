@@ -26,7 +26,9 @@ public sealed class AlbumContext(
 
     public long UserId => Messages[0].From!.Id;
 
-    public IReadOnlyList<int> MessageIds => [.. Messages.Select(message => message.Id)];
+    public IReadOnlyList<int> MessageIds => _messageIds ??= [.. Messages.Select(message => message.Id)];
+
+    private int[]? _messageIds;
 }
 
 public sealed class MediaGroupMiddleware(IAlbumStore store, IOptions<CnetOptions> options) : IUpdateMiddleware
@@ -68,7 +70,18 @@ public sealed class AlbumFlushService(
                 var due = await store.CollectDueAsync(stoppingToken).ConfigureAwait(false);
                 foreach (var album in due)
                 {
-                    await FlushAsync(album, stoppingToken).ConfigureAwait(false);
+                    try
+                    {
+                        await FlushAsync(album, stoppingToken).ConfigureAwait(false);
+                    }
+                    catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+                    catch (Exception exception)
+                    {
+                        logger.AlbumFlushFailed(exception);
+                    }
                 }
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

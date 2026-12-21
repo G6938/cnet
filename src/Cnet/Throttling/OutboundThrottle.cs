@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Microsoft.Extensions.Options;
 
 namespace Cnet.Throttling;
@@ -8,81 +7,215 @@ public interface IOutboundThrottle
     Task WaitAsync(long chatId, CancellationToken cancellationToken = default);
 }
 
-public sealed class OutboundThrottle(IOptions<CnetOptions> options) : IOutboundThrottle, IDisposable
+public interface IFastOutboundThrottle
 {
-    private const int MaxTrackedChats = 100000;
+    ValueTask WaitAsyncFast(long chatId, CancellationToken cancellationToken = default);
+}
 
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private readonly Queue<long> _globalSendTimes = new();
-    private readonly ConcurrentDictionary<long, long> _lastSendPerChat = new();
+public sealed class OutboundThrottle : IOutboundThrottle, IFastOutboundThrottle, IDisposable
+{
+    private const int MaxTrackedChats = 100_000;
+    private const long WindowMilliseconds = 1000;
+    private const int BucketCount = (int)WindowMilliseconds;
 
-    public async Task WaitAsync(long chatId, CancellationToken cancellationToken = default)
+    private readonly IOptions<CnetOptions> _options;
+    private readonly Lock _gate = new();
+    private readonly int[] _globalBuckets = new int[BucketCount];
+    private readonly long[] _globalBucketTicks = new long[BucketCount];
+    private readonly Dictionary<long, LinkedListNode<ChatState>> _chats = [];
+    private readonly LinkedList<ChatState> _chatOrder = new();
+    private int _globalTotal;
+    private long _lastGlobalTick = long.MinValue;
+
+    public OutboundThrottle(IOptions<CnetOptions> options)
     {
-        var settings = options.Value;
+        ArgumentNullException.ThrowIfNull(options);
+
+        var value = options.Value;
+        ArgumentOutOfRangeException.ThrowIfNegative(value.OutboundPerChatIntervalMilliseconds);
+        if (value.EnableOutboundThrottle)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(value.OutboundGlobalPerSecond, 1);
+        }
+
+        _options = options;
+    }
+
+    public Task WaitAsync(long chatId, CancellationToken cancellationToken = default)
+        => WaitAsyncFast(chatId, cancellationToken).AsTask();
+
+    public ValueTask WaitAsyncFast(long chatId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var settings = _options.Value;
         if (!settings.EnableOutboundThrottle)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        int waitMilliseconds;
+        lock (_gate)
+        {
+            if (TryReserve(chatId, settings, out waitMilliseconds))
+            {
+                return ValueTask.CompletedTask;
+            }
+        }
+
+        return WaitAndRetryAsync(chatId, settings, waitMilliseconds, cancellationToken);
+    }
+
+    private async ValueTask WaitAndRetryAsync(
+        long chatId,
+        CnetOptions settings,
+        int waitMilliseconds,
+        CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            await Task.Delay(waitMilliseconds, cancellationToken).ConfigureAwait(false);
+
+            lock (_gate)
+            {
+                if (TryReserve(chatId, settings, out waitMilliseconds))
+                {
+                    return;
+                }
+            }
+        }
+    }
+
+    private bool TryReserve(long chatId, CnetOptions settings, out int waitMilliseconds)
+    {
+        var now = Environment.TickCount64;
+        AdvanceGlobal(now);
+
+        var interval = settings.OutboundPerChatIntervalMilliseconds;
+        var chatWait = 0L;
+        LinkedListNode<ChatState>? node = null;
+
+        if (interval > 0)
+        {
+            var staleThreshold = interval * 10L;
+            while (_chatOrder.First is { } first && now - first.Value.LastSend > staleThreshold)
+            {
+                _chatOrder.RemoveFirst();
+                _chats.Remove(first.Value.ChatId);
+            }
+
+            _chats.TryGetValue(chatId, out node);
+            if (node is not null)
+            {
+                chatWait = interval - (now - node.Value.LastSend);
+            }
+        }
+
+        var globalReady = _globalTotal < settings.OutboundGlobalPerSecond;
+
+        if (chatWait <= 0 && globalReady)
+        {
+            AddGlobal(now);
+
+            if (interval > 0)
+            {
+                if (node is null)
+                {
+                    node = _chatOrder.AddLast(new ChatState(chatId, now));
+                    _chats[chatId] = node;
+                }
+                else
+                {
+                    node.Value = new ChatState(chatId, now);
+                    _chatOrder.Remove(node);
+                    _chatOrder.AddLast(node);
+                }
+
+                if (_chats.Count > MaxTrackedChats)
+                {
+                    var oldest = _chatOrder.First!;
+                    _chatOrder.RemoveFirst();
+                    _chats.Remove(oldest.Value.ChatId);
+                }
+            }
+
+            waitMilliseconds = 0;
+            return true;
+        }
+
+        var wait = Math.Max(chatWait, 10);
+        if (!globalReady)
+        {
+            wait = Math.Max(wait, GlobalWait(now));
+        }
+
+        waitMilliseconds = (int)Math.Clamp(wait, 1, WindowMilliseconds);
+        return false;
+    }
+
+    private void AdvanceGlobal(long now)
+    {
+        if (_lastGlobalTick == long.MinValue)
+        {
+            _lastGlobalTick = now;
+            return;
+        }
+
+        var elapsed = now - _lastGlobalTick;
+        if (elapsed <= 0)
         {
             return;
         }
 
-        while (true)
+        if (elapsed >= WindowMilliseconds)
         {
-            long waitMilliseconds;
-            await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-            try
-            {
-                var now = Environment.TickCount64;
-
-                while (_globalSendTimes.Count > 0 && now - _globalSendTimes.Peek() >= 1000)
-                {
-                    _globalSendTimes.Dequeue();
-                }
-
-                long chatWait = 0;
-                if (_lastSendPerChat.TryGetValue(chatId, out var lastSend))
-                {
-                    chatWait = settings.OutboundPerChatIntervalMilliseconds - (now - lastSend);
-                }
-
-                var globalReady = _globalSendTimes.Count < settings.OutboundGlobalPerSecond;
-
-                if (chatWait <= 0 && globalReady)
-                {
-                    _globalSendTimes.Enqueue(now);
-                    _lastSendPerChat[chatId] = now;
-
-                    if (_lastSendPerChat.Count > MaxTrackedChats)
-                    {
-                        PurgeStaleChats(now, settings.OutboundPerChatIntervalMilliseconds);
-                    }
-
-                    return;
-                }
-
-                waitMilliseconds = Math.Max(chatWait, 10);
-                if (!globalReady && _globalSendTimes.Count > 0)
-                {
-                    waitMilliseconds = Math.Max(waitMilliseconds, 1000 - (now - _globalSendTimes.Peek()));
-                }
-            }
-            finally
-            {
-                _gate.Release();
-            }
-
-            await Task.Delay((int)Math.Min(waitMilliseconds, 1000), cancellationToken).ConfigureAwait(false);
+            Array.Clear(_globalBuckets);
+            Array.Clear(_globalBucketTicks);
+            _globalTotal = 0;
+            _lastGlobalTick = now;
+            return;
         }
+
+        for (var tick = _lastGlobalTick + 1; tick <= now; tick++)
+        {
+            var slot = (int)(tick % BucketCount);
+            var count = _globalBuckets[slot];
+            if (count != 0)
+            {
+                _globalTotal -= count;
+                _globalBuckets[slot] = 0;
+                _globalBucketTicks[slot] = 0;
+            }
+        }
+
+        _lastGlobalTick = now;
     }
 
-    public void Dispose() => _gate.Dispose();
-
-    private void PurgeStaleChats(long now, int perChatInterval)
+    private void AddGlobal(long now)
     {
-        foreach (var pair in _lastSendPerChat)
+        var slot = (int)(now % BucketCount);
+        _globalBuckets[slot]++;
+        _globalBucketTicks[slot] = now;
+        _globalTotal++;
+    }
+
+    private long GlobalWait(long now)
+    {
+        var oldest = long.MaxValue;
+        for (var slot = 0; slot < BucketCount; slot++)
         {
-            if (now - pair.Value > perChatInterval * 10L)
+            if (_globalBuckets[slot] > 0 && _globalBucketTicks[slot] < oldest)
             {
-                _lastSendPerChat.TryRemove(pair.Key, out _);
+                oldest = _globalBucketTicks[slot];
             }
         }
+
+        return oldest == long.MaxValue ? 1 : Math.Max(1, WindowMilliseconds - (now - oldest));
     }
+
+    public void Dispose()
+    {
+    }
+
+    private readonly record struct ChatState(long ChatId, long LastSend);
 }

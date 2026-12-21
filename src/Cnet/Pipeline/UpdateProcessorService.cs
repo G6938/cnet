@@ -1,26 +1,37 @@
+using System.Diagnostics;
 using Cnet.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Telegram.Bot.Types;
 
 namespace Cnet.Pipeline;
 
-public sealed class UpdateProcessorService(
+public sealed partial class UpdateProcessorService(
     IUpdateChannel channel,
     IServiceScopeFactory scopeFactory,
     IOptions<CnetOptions> options,
-    ILogger<UpdateProcessorService> logger) : BackgroundService
+    ILogger<UpdateProcessorService> logger,
+    LazyUpdateScopes? lazyScopes = null) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var consumers = new Task[options.Value.WorkerConcurrency];
-        for (var i = 0; i < consumers.Length; i++)
+        await Task.Yield();
+
+        if (options.Value.OrderByChat)
         {
-            consumers[i] = ConsumeAsync(stoppingToken);
+            await RunOrderedAsync(stoppingToken).ConfigureAwait(false);
+            return;
         }
 
-        await Task.WhenAll(consumers).ConfigureAwait(false);
+        var workers = new Task[options.Value.WorkerConcurrency];
+        for (var i = 0; i < workers.Length; i++)
+        {
+            workers[i] = ConsumeAsync(stoppingToken);
+        }
+
+        await Task.WhenAll(workers).ConfigureAwait(false);
     }
 
     public override async Task StopAsync(CancellationToken cancellationToken)
@@ -31,49 +42,120 @@ public sealed class UpdateProcessorService(
 
     private async Task ConsumeAsync(CancellationToken stoppingToken)
     {
-        try
+        while (await ReadWorkAsync(stoppingToken).ConfigureAwait(false) is { } work)
         {
-            while (!stoppingToken.IsCancellationRequested)
-            {
-                var lease = await channel.DequeueAsync(stoppingToken).ConfigureAwait(false);
-                if (lease is null)
-                {
-                    return;
-                }
-
-                var completed = await ProcessAsync(lease.Update, stoppingToken).ConfigureAwait(false);
-                if (completed)
-                {
-                    await lease.CompleteAsync(stoppingToken).ConfigureAwait(false);
-                }
-            }
-        }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
-        {
+            await ProcessWorkAsync(work.Update, work.Lease, stoppingToken).ConfigureAwait(false);
         }
     }
 
-    private async Task<bool> ProcessAsync(Telegram.Bot.Types.Update update, CancellationToken stoppingToken)
+    private async ValueTask<Work?> ReadWorkAsync(CancellationToken token)
     {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var client = scope.ServiceProvider.GetRequiredService<CnetClient>();
-        var context = new UpdateContext(update, client, scope.ServiceProvider, stoppingToken);
+        while (!token.IsCancellationRequested)
+        {
+            try
+            {
+                UpdateLease? lease = null;
+                Update? update;
+                if (channel is IUpdateSource source)
+                {
+                    update = await source.ReadAsync(token).ConfigureAwait(false);
+                }
+                else
+                {
+                    lease = await channel.DequeueAsync(token).ConfigureAwait(false);
+                    update = lease?.Update;
+                }
 
+                return update is null ? null : new Work(update, lease,
+                    options.Value.OrderByChat ? UpdateContext.ChatKey(update) : null);
+            }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+                break;
+            }
+            catch (Exception exception)
+            {
+                logger.UpdateReadFailed(exception);
+                await DelayAsync(token).ConfigureAwait(false);
+            }
+        }
+
+        return null;
+    }
+
+    private async Task ProcessWorkAsync(Update update, UpdateLease? lease, CancellationToken token)
+    {
+        if (!await ProcessAsync(update, lease is not null && options.Value.RetryFailedLeasedUpdates, token).ConfigureAwait(false))
+        {
+            await DelayAsync(token).ConfigureAwait(false);
+            return;
+        }
+
+        if (lease is not null)
+        {
+            try
+            {
+                await lease.CompleteAsync(CancellationToken.None).ConfigureAwait(false);
+            }
+            catch (Exception exception)
+            {
+                logger.UpdateAckFailed(exception, update.Id);
+            }
+        }
+    }
+
+    private async Task<bool> ProcessAsync(Update update, bool retryOnFailure, CancellationToken stoppingToken)
+    {
+        using var activity = CnetDiagnostics.StartUpdateActivity(update);
         try
         {
-            var pipeline = scope.ServiceProvider.GetRequiredService<UpdatePipeline>();
-            await pipeline.ExecuteAsync(context).ConfigureAwait(false);
-            return true;
+            if (lazyScopes is not null)
+            {
+                await using var deferred = lazyScopes.Open();
+                return await DispatchAsync(update, lazyScopes.Client, deferred, activity, retryOnFailure, stoppingToken).ConfigureAwait(false);
+            }
+
+            await using var scope = scopeFactory.CreateAsyncScope();
+            var services = scope.ServiceProvider;
+            return await DispatchAsync(update, services.GetRequiredService<CnetClient>(), services, activity, retryOnFailure, stoppingToken)
+                .ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
+            activity?.SetStatus(ActivityStatusCode.Error, "cancelled");
             return false;
         }
         catch (Exception exception)
         {
+            activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
             logger.UpdateProcessingFailed(exception, update.Id);
-            await InvokeErrorHandlersAsync(scope.ServiceProvider, exception, context).ConfigureAwait(false);
+            return false;
+        }
+    }
+
+    private async Task<bool> DispatchAsync(Update update, CnetClient client, IServiceProvider services,
+        Activity? activity, bool retryOnFailure, CancellationToken token)
+    {
+        UpdateContext? context = null;
+        try
+        {
+            var pipeline = lazyScopes?.Pipeline ?? services.GetRequiredService<UpdatePipeline>();
+            context = pipeline.CreateContext(update, client, services, token);
+            context.RetryOnFailure = retryOnFailure;
+            await pipeline.ExecuteAsync(context).ConfigureAwait(false);
             return true;
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            activity?.SetStatus(ActivityStatusCode.Error, exception.Message);
+            logger.UpdateProcessingFailed(exception, update.Id);
+            context ??= new UpdateContext(update, client, services, token);
+            await InvokeErrorHandlersAsync(services, exception, context).ConfigureAwait(false);
+            return !retryOnFailure;
         }
     }
 
@@ -98,6 +180,19 @@ public sealed class UpdateProcessorService(
             }
         }
     }
+
+    private static async Task<bool> DelayAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await Task.Delay(200, stoppingToken).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
 }
 
 internal static partial class UpdateProcessorServiceLog
@@ -107,4 +202,10 @@ internal static partial class UpdateProcessorServiceLog
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Error, Message = "A registered error handler threw")]
     internal static partial void ErrorHandlerFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Reading an update failed")]
+    internal static partial void UpdateReadFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Error, Message = "Acknowledging update {UpdateId} failed")]
+    internal static partial void UpdateAckFailed(this ILogger logger, Exception exception, int updateId);
 }

@@ -11,28 +11,37 @@ public sealed class RedisOutboundThrottle(
     IOptions<Cnet.CnetOptions> cnetOptions) : IOutboundThrottle
 {
     private const string ReserveScript = """
-        local current = tonumber(redis.call('GET', KEYS[1]) or '0')
-        if current >= tonumber(ARGV[1]) then
-            local ttl = redis.call('PTTL', KEYS[1])
-            if ttl < 0 then ttl = ARGV[2] end
-            return ttl
+        local time = redis.call('TIME')
+        local now = tonumber(time[1]) * 1000 + math.floor(tonumber(time[2]) / 1000)
+        local interval = tonumber(ARGV[1])
+        local limit = tonumber(ARGV[2])
+        local chatWait = 0
+        if interval > 0 then
+            local last = tonumber(redis.call('GET', KEYS[1]) or '0')
+            chatWait = interval - (now - last)
         end
-        redis.call('INCR', KEYS[1])
-        if current == 0 then
-            redis.call('PEXPIRE', KEYS[1], ARGV[2])
+        local count = tonumber(redis.call('GET', KEYS[2]) or '0')
+        local ttl = redis.call('PTTL', KEYS[2])
+        local fresh = ttl <= 0
+        if fresh then
+            count = 0
+            ttl = 1000
         end
-        return -1
-        """;
-
-    private const string ChatGateScript = """
-        local last = tonumber(redis.call('GET', KEYS[1]) or '0')
-        local now = tonumber(ARGV[1])
-        local interval = tonumber(ARGV[2])
-        local wait = interval - (now - last)
-        if wait > 0 then
-            return wait
+        local globalWait = 0
+        if count >= limit then
+            globalWait = ttl
         end
-        redis.call('SET', KEYS[1], now, 'PX', interval * 2)
+        if chatWait > 0 or globalWait > 0 then
+            return math.max(chatWait, globalWait, 10)
+        end
+        if fresh then
+            redis.call('SET', KEYS[2], '1', 'PX', 1000)
+        else
+            redis.call('INCR', KEYS[2])
+        end
+        if interval > 0 then
+            redis.call('SET', KEYS[1], tostring(now), 'PX', math.floor(interval * 2))
+        end
         return -1
         """;
 
@@ -44,47 +53,28 @@ public sealed class RedisOutboundThrottle(
             return;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+
         var database = connection.GetDatabase();
         var prefix = redisOptions.Value.KeyPrefix;
+        var chatKey = prefix + ":{throttle}:chat:" + chatId.ToString(CultureInfo.InvariantCulture);
+        var globalKey = prefix + ":{throttle}:global";
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (true)
         {
-            var chatWait = (long)(double)await database.ScriptEvaluateAsync(
-                ChatGateScript,
-                [prefix + ":throttle:chat:" + chatId.ToString(CultureInfo.InvariantCulture)],
-                [Now(), options.OutboundPerChatIntervalMilliseconds]).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
 
-            if (chatWait > 0)
-            {
-                await DelayAsync(chatWait, cancellationToken).ConfigureAwait(false);
-                continue;
-            }
-
-            var second = Environment.TickCount64 / 1000;
-            var globalWait = (long)(double)await database.ScriptEvaluateAsync(
+            var wait = (long)await database.ScriptEvaluateAsync(
                 ReserveScript,
-                [prefix + ":throttle:global:" + second.ToString(CultureInfo.InvariantCulture)],
-                [options.OutboundGlobalPerSecond, 1000]).ConfigureAwait(false);
+                [chatKey, globalKey],
+                [options.OutboundPerChatIntervalMilliseconds, options.OutboundGlobalPerSecond]).ConfigureAwait(false);
 
-            if (globalWait < 0)
+            if (wait < 0)
             {
                 return;
             }
 
-            await DelayAsync(globalWait, cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    private static long Now() => Environment.TickCount64;
-
-    private static async Task DelayAsync(long milliseconds, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await Task.Delay((int)Math.Clamp(milliseconds, 1, 1000), cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
+            await Task.Delay((int)Math.Clamp(wait, 1, 1000), cancellationToken).ConfigureAwait(false);
         }
     }
 }

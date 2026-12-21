@@ -1,5 +1,6 @@
+using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Cnet.Pipeline;
 using Microsoft.AspNetCore.Builder;
@@ -24,10 +25,16 @@ public static class CnetWebhookExtensions
         services.AddOptions<CnetWebhookOptions>()
             .Configure(configure)
             .Validate(options => !string.IsNullOrWhiteSpace(options.SecretToken), "CnetWebhookOptions.SecretToken is required.")
-            .Validate(options => options.Path.StartsWith('/'), "CnetWebhookOptions.Path must start with '/'.")
+            .Validate(
+                options => !string.IsNullOrEmpty(options.Path) && options.Path.StartsWith('/'),
+                "CnetWebhookOptions.Path must start with '/'.")
+            .Validate(options => options.MaxConnections > 0, "CnetWebhookOptions.MaxConnections must be positive.")
             .Validate(
                 options => !options.AutoRegister || !string.IsNullOrWhiteSpace(options.PublicUrl),
                 "CnetWebhookOptions.PublicUrl is required when AutoRegister is enabled.")
+            .Validate(
+                options => !options.AutoRegister || Uri.TryCreate(options.PublicUrl, UriKind.Absolute, out _),
+                "CnetWebhookOptions.PublicUrl must be an absolute URI when AutoRegister is enabled.")
             .ValidateOnStart();
 
         services.AddHostedService<WebhookRegistrationService>();
@@ -43,50 +50,65 @@ public static class CnetWebhookExtensions
         return endpoints;
     }
 
-    private static async Task<IResult> HandleAsync(
-        HttpContext context,
-        IOptions<CnetWebhookOptions> options,
-        IUpdateChannel channel,
-        CancellationToken cancellationToken)
+    private static async Task HandleAsync(HttpContext context)
     {
+        var options = context.RequestServices.GetRequiredService<IOptions<CnetWebhookOptions>>().Value;
         var presented = context.Request.Headers[SecretTokenHeader].ToString();
-        if (!SecretsMatch(presented, options.Value.SecretToken))
+
+        if (!SecretsMatch(presented, options.SecretToken))
         {
-            return Results.Unauthorized();
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return;
         }
 
         Update? update;
         try
         {
             update = await JsonSerializer
-                .DeserializeAsync<Update>(context.Request.Body, JsonBotAPI.Options, cancellationToken)
+                .DeserializeAsync(context.Request.Body, JsonBotSerializerContext.Default.Update, context.RequestAborted)
                 .ConfigureAwait(false);
         }
-        catch (JsonException)
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            return Results.BadRequest();
+            context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+            return;
+        }
+        catch (Exception exception) when (exception is JsonException or IOException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
         }
 
         if (update is null)
         {
-            return Results.BadRequest();
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            return;
         }
 
         try
         {
-            await channel.EnqueueAsync(update, cancellationToken).ConfigureAwait(false);
-            return Results.Ok();
+            var channel = context.RequestServices.GetRequiredService<IUpdateChannel>();
+            await channel.EnqueueAsync(update, context.RequestAborted).ConfigureAwait(false);
+            context.Response.StatusCode = StatusCodes.Status200OK;
         }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+            context.Response.StatusCode = StatusCodes.Status499ClientClosedRequest;
+        }
+        catch (Exception)
+        {
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
         }
     }
 
     private static bool SecretsMatch(string presented, string configured)
-        => presented.Length > 0
-            && configured.Length > 0
+    {
+        var configuredSpan = configured.AsSpan();
+        var presentedSpan = presented.AsSpan();
+        return configuredSpan.Length > 0
+            && presentedSpan.Length == configuredSpan.Length
             && CryptographicOperations.FixedTimeEquals(
-                Encoding.UTF8.GetBytes(presented),
-                Encoding.UTF8.GetBytes(configured));
+                MemoryMarshal.AsBytes(presentedSpan),
+                MemoryMarshal.AsBytes(configuredSpan));
+    }
 }

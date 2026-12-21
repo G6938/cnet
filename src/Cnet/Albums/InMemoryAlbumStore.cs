@@ -5,46 +5,71 @@ namespace Cnet.Albums;
 
 public sealed class InMemoryAlbumStore : IAlbumStore
 {
-    private sealed class Pending
-    {
-        public List<Message> Messages { get; } = [];
-
-        public long DueAtTicks { get; set; }
-    }
-
-    private readonly ConcurrentDictionary<string, Pending> _groups = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<AlbumKey, Pending> _groups = new();
 
     public ValueTask AddAsync(Message message, TimeSpan flushDelay, CancellationToken cancellationToken = default)
     {
-        var groupKey = message.Chat.Id + ":" + message.MediaGroupId;
-        var pending = _groups.GetOrAdd(groupKey, _ => new Pending());
+        ArgumentNullException.ThrowIfNull(message);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        lock (pending)
+        var key = new AlbumKey(message.Chat.Id, message.MediaGroupId ?? string.Empty);
+        var dueAt = Environment.TickCount64 + (long)flushDelay.TotalMilliseconds;
+
+        while (true)
         {
-            pending.Messages.Add(message);
-            pending.DueAtTicks = Environment.TickCount64 + (long)flushDelay.TotalMilliseconds;
-        }
+            var pending = _groups.GetOrAdd(key, static _ => new Pending());
+            lock (pending)
+            {
+                if (pending.Removed)
+                {
+                    continue;
+                }
 
-        return ValueTask.CompletedTask;
+                pending.Messages.Add(message);
+                pending.DueAtTicks = dueAt;
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     public ValueTask<IReadOnlyList<IReadOnlyList<Message>>> CollectDueAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+
         var now = Environment.TickCount64;
         var due = new List<IReadOnlyList<Message>>();
 
         foreach (var pair in _groups)
         {
-            lock (pair.Value)
+            var pending = pair.Value;
+            lock (pending)
             {
-                if (pair.Value.Messages.Count > 0 && now >= pair.Value.DueAtTicks
-                    && _groups.TryRemove(pair.Key, out _))
+                if (pending.Removed || pending.Messages.Count == 0 || now < pending.DueAtTicks)
                 {
-                    due.Add([.. pair.Value.Messages.OrderBy(message => message.Id)]);
+                    continue;
                 }
+
+                if (!((ICollection<KeyValuePair<AlbumKey, Pending>>)_groups).Remove(pair))
+                {
+                    continue;
+                }
+
+                pending.Removed = true;
+                due.Add(pending.Messages.OrderBy(static message => message.Id).ToArray());
             }
         }
 
         return ValueTask.FromResult<IReadOnlyList<IReadOnlyList<Message>>>(due);
+    }
+
+    private readonly record struct AlbumKey(long ChatId, string MediaGroupId);
+
+    private sealed class Pending
+    {
+        public List<Message> Messages { get; } = [];
+
+        public long DueAtTicks { get; set; }
+
+        public bool Removed { get; set; }
     }
 }

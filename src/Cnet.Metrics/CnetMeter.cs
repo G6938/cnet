@@ -6,6 +6,7 @@ namespace Cnet.Metrics;
 public sealed class CnetMeter : IDisposable
 {
     public const string MeterName = "Cnet";
+    private static readonly string Version = GetVersion();
 
     private readonly Meter _meter;
     private readonly Counter<long> _received;
@@ -15,7 +16,7 @@ public sealed class CnetMeter : IDisposable
 
     public CnetMeter()
     {
-        _meter = new Meter(MeterName, "1.0.0");
+        _meter = new Meter(MeterName, Version);
         _received = _meter.CreateCounter<long>("cnet.updates.received", unit: "{update}");
         _processed = _meter.CreateCounter<long>("cnet.updates.processed", unit: "{update}");
         _failed = _meter.CreateCounter<long>("cnet.updates.failed", unit: "{update}");
@@ -33,4 +34,10 @@ public sealed class CnetMeter : IDisposable
     public void Failed() => _failed.Add(1);
 
     public void Dispose() => _meter.Dispose();
+
+    private static string GetVersion()
+    {
+        var version = typeof(CnetMeter).Assembly.GetName().Version;
+        return version is null ? "1.0.0" : $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+    }
 }

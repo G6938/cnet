@@ -7,6 +7,7 @@
     <Description>High-level Telegram bot toolkit: full Bot API access through Telegram.Bot, plus automatic 429 retry, fluent keyboards, command and callback routing, middleware pipeline, bounded update queue with background workers, and long polling.</Description>
     <PackageIcon>logo.png</PackageIcon>
     <PackageTags>telegram;bot;telegram-bot;webhook;polling</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,6 +17,11 @@
     <PackageReference Include="Microsoft.Extensions.Http" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     <PackageReference Include="Microsoft.Extensions.Options" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Cnet.Tests" />
+    <InternalsVisibleTo Include="Cnet.Benchmarks" />
   </ItemGroup>
 
   <ItemGroup>

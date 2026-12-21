@@ -4,11 +4,22 @@ using Telegram.Bot.Types;
 
 namespace Cnet.Pipeline;
 
-public sealed class UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete)
+public sealed class UpdateLease
 {
-    public Update Update { get; } = update;
+    private readonly Func<CancellationToken, ValueTask> _onComplete;
 
-    public ValueTask CompleteAsync(CancellationToken cancellationToken = default) => onComplete(cancellationToken);
+    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        ArgumentNullException.ThrowIfNull(onComplete);
+
+        Update = update;
+        _onComplete = onComplete;
+    }
+
+    public Update Update { get; }
+
+    public ValueTask CompleteAsync(CancellationToken cancellationToken = default) => _onComplete(cancellationToken);
 }
 
 public interface IUpdateChannel
@@ -20,7 +31,12 @@ public interface IUpdateChannel
     void Complete();
 }
 
-public sealed class BoundedUpdateChannel : IUpdateChannel
+public interface IUpdateSource
+{
+    ValueTask<Update?> ReadAsync(CancellationToken cancellationToken);
+}
+
+public sealed class BoundedUpdateChannel : IUpdateChannel, IUpdateSource
 {
     private readonly Channel<Update> _channel;
 
@@ -37,14 +53,22 @@ public sealed class BoundedUpdateChannel : IUpdateChannel
     }
 
     public ValueTask EnqueueAsync(Update update, CancellationToken cancellationToken)
-        => _channel.Writer.WriteAsync(update, cancellationToken);
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        return _channel.Writer.WriteAsync(update, cancellationToken);
+    }
 
     public async ValueTask<UpdateLease?> DequeueAsync(CancellationToken cancellationToken)
     {
+        var update = await ReadAsync(cancellationToken).ConfigureAwait(false);
+        return update is null ? null : new UpdateLease(update, static _ => ValueTask.CompletedTask);
+    }
+
+    public async ValueTask<Update?> ReadAsync(CancellationToken cancellationToken)
+    {
         try
         {
-            var update = await _channel.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
-            return new UpdateLease(update, _ => ValueTask.CompletedTask);
+            return await _channel.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

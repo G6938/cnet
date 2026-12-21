@@ -12,7 +12,7 @@ public static class CnetMetricsExtensions
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Services.TryAddSingleton<CnetMeter>();
-        builder.Services.AddScoped<IUpdateMiddleware, MetricsMiddleware>();
+        builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, MetricsMiddleware>());
         return builder;
     }
 }

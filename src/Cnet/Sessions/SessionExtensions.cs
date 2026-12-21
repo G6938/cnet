@@ -9,6 +9,10 @@ public static class SessionExtensions
     public static Session Session(this UpdateContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
+        if (context.CachedSession is { } cached)
+        {
+            return cached;
+        }
 
         var chatId =
             context.Update.Message?.Chat.Id
@@ -20,6 +24,8 @@ public static class SessionExtensions
         var userId = context.FromId ?? chatId;
         var key = string.Create(CultureInfo.InvariantCulture, $"cnet:session:{chatId}:{userId}");
         var storage = context.Services.GetRequiredService<ISessionStorage>();
-        return new Session(storage, key, context.CancellationToken);
+        var session = new Session(storage, key, context.CancellationToken);
+        context.CachedSession = session;
+        return session;
     }
 }

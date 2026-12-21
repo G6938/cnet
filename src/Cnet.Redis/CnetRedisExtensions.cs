@@ -21,6 +21,13 @@ public static class CnetRedisExtensions
         services.AddOptions<CnetRedisOptions>()
             .Configure(configure)
             .Validate(options => !string.IsNullOrWhiteSpace(options.ConnectionString), "CnetRedisOptions.ConnectionString is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.KeyPrefix), "CnetRedisOptions.KeyPrefix is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.StreamName), "CnetRedisOptions.StreamName is required.")
+            .Validate(options => !string.IsNullOrWhiteSpace(options.ConsumerGroup), "CnetRedisOptions.ConsumerGroup is required.")
+            .Validate(options => options.StreamMaxLength > 0, "CnetRedisOptions.StreamMaxLength must be positive.")
+            .Validate(options => options.ReplayWindow > TimeSpan.Zero, "CnetRedisOptions.ReplayWindow must be positive.")
+            .Validate(options => options.SessionLifetime > TimeSpan.Zero, "CnetRedisOptions.SessionLifetime must be positive.")
+            .Validate(options => options.PendingClaimIdle > TimeSpan.Zero, "CnetRedisOptions.PendingClaimIdle must be positive.")
             .ValidateOnStart();
 
         services.TryAddSingleton<IConnectionMultiplexer>(provider =>
@@ -60,7 +67,18 @@ public static class CnetRedisExtensions
             updatesPerMinutePerUser,
             provider.GetRequiredService<IConnectionMultiplexer>(),
             provider.GetRequiredService<IOptions<CnetRedisOptions>>()));
-        services.AddScoped<IUpdateMiddleware, InboundRateLimitMiddleware>();
+
+        for (var i = services.Count - 1; i >= 0; i--)
+        {
+            var descriptor = services[i];
+            if (descriptor.ServiceType == typeof(IUpdateMiddleware)
+                && descriptor.ImplementationType == typeof(InboundRateLimitMiddleware))
+            {
+                services.RemoveAt(i);
+            }
+        }
+
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IUpdateMiddleware, InboundRateLimitMiddleware>());
         return builder;
     }
 }

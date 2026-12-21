@@ -12,6 +12,8 @@ namespace Cnet.Redis;
 public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
 {
     private const string PayloadField = "u";
+    private const int ReadBatchSize = 32;
+    private const int PendingPageSize = 64;
 
     private readonly IConnectionMultiplexer _connection;
     private readonly CnetRedisOptions _options;
@@ -27,10 +29,15 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
         IOptions<CnetRedisOptions> options,
         ILogger<RedisUpdateChannel> logger)
     {
+        ArgumentNullException.ThrowIfNull(connection);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(logger);
+
         _connection = connection;
         _options = options.Value;
         _logger = logger;
         _consumerName = "c-" + Guid.NewGuid().ToString("N")[..8];
+        _sinceLastClaim = Environment.TickCount64 - (long)_options.PendingClaimIdle.TotalMilliseconds;
     }
 
     public async ValueTask EnqueueAsync(Update update, CancellationToken cancellationToken)
@@ -38,7 +45,7 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
         ArgumentNullException.ThrowIfNull(update);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var payload = JsonSerializer.Serialize(update, JsonBotAPI.Options);
+        var payload = JsonSerializer.Serialize(update, JsonBotSerializerContext.Default.Update);
 
         await _connection.GetDatabase().StreamAddAsync(
             _options.StreamName,
@@ -49,27 +56,33 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
 
     public async ValueTask<UpdateLease?> DequeueAsync(CancellationToken cancellationToken)
     {
-        await EnsureGroupAsync().ConfigureAwait(false);
-
         while (!cancellationToken.IsCancellationRequested)
         {
+            if (!await EnsureGroupAsync(cancellationToken).ConfigureAwait(false))
+            {
+                if (!await DelayAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    return null;
+                }
+
+                continue;
+            }
+
             if (_buffer.TryDequeue(out var entry))
             {
-                return new UpdateLease(entry.Update, _ => AcknowledgeAsync(entry.Id));
+                return CreateLease(entry);
             }
 
             await FillBufferAsync(cancellationToken).ConfigureAwait(false);
 
-            if (_buffer.IsEmpty)
+            if (_buffer.TryDequeue(out entry))
             {
-                try
-                {
-                    await Task.Delay(200, cancellationToken).ConfigureAwait(false);
-                }
-                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-                {
-                    return null;
-                }
+                return CreateLease(entry);
+            }
+
+            if (!await DelayAsync(cancellationToken).ConfigureAwait(false))
+            {
+                return null;
             }
         }
 
@@ -82,9 +95,52 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
 
     public void Dispose() => _fetchGate.Dispose();
 
+    private UpdateLease CreateLease((RedisValue Id, Update Update) entry)
+        => new(entry.Update, _ => AcknowledgeAsync(entry.Id));
+
+    private async Task<bool> EnsureGroupAsync(CancellationToken cancellationToken)
+    {
+        if (_groupReady)
+        {
+            return true;
+        }
+
+        try
+        {
+            await _connection.GetDatabase().StreamCreateConsumerGroupAsync(
+                _options.StreamName,
+                _options.ConsumerGroup,
+                StreamPosition.Beginning,
+                createStream: true).ConfigureAwait(false);
+        }
+        catch (RedisException exception) when (exception.Message.Contains("BUSYGROUP", StringComparison.Ordinal))
+        {
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+        catch (Exception exception)
+        {
+            _logger.StreamGroupFailed(exception);
+            return false;
+        }
+
+        _groupReady = true;
+        return true;
+    }
+
     private async Task FillBufferAsync(CancellationToken cancellationToken)
     {
-        await _fetchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await _fetchGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            return;
+        }
+
         try
         {
             if (!_buffer.IsEmpty)
@@ -103,15 +159,15 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
                     _options.ConsumerGroup,
                     _consumerName,
                     StreamPosition.NewMessages,
-                    count: 32).ConfigureAwait(false);
+                    count: ReadBatchSize).ConfigureAwait(false);
             }
-            catch (RedisException exception)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 _logger.StreamReadFailed(exception);
                 return;
             }
 
-            BufferEntries(entries);
+            await BufferEntriesAsync(entries).ConfigureAwait(false);
         }
         finally
         {
@@ -122,71 +178,120 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
     private async Task ClaimStalePendingAsync()
     {
         var now = Environment.TickCount64;
-        if (now - Interlocked.Read(ref _sinceLastClaim) < _options.PendingClaimIdle.TotalMilliseconds)
+        var last = Interlocked.Read(ref _sinceLastClaim);
+        if (now - last < _options.PendingClaimIdle.TotalMilliseconds)
         {
             return;
         }
 
-        Interlocked.Exchange(ref _sinceLastClaim, now);
+        if (Interlocked.CompareExchange(ref _sinceLastClaim, now, last) != last)
+        {
+            return;
+        }
 
         try
         {
             var database = _connection.GetDatabase();
             var idleMilliseconds = (long)_options.PendingClaimIdle.TotalMilliseconds;
-            var pending = await database.StreamPendingMessagesAsync(
-                _options.StreamName,
-                _options.ConsumerGroup,
-                count: 32,
-                consumerName: RedisValue.Null).ConfigureAwait(false);
+            RedisValue? minId = null;
 
-            var stale = pending
-                .Where(message => message.IdleTimeInMilliseconds >= idleMilliseconds)
-                .Select(message => message.MessageId)
-                .ToArray();
-
-            if (stale.Length == 0)
+            while (true)
             {
-                return;
+                var pending = await database.StreamPendingMessagesAsync(
+                    _options.StreamName,
+                    _options.ConsumerGroup,
+                    PendingPageSize,
+                    RedisValue.Null,
+                    minId,
+                    null).ConfigureAwait(false);
+
+                if (pending.Length == 0)
+                {
+                    return;
+                }
+
+                var stale = new List<RedisValue>();
+                var skipId = minId;
+                foreach (var message in pending)
+                {
+                    if (skipId is { } id && message.MessageId == id)
+                    {
+                        skipId = null;
+                        continue;
+                    }
+
+                    skipId = null;
+                    if (message.ConsumerName != (RedisValue)_consumerName
+                        && message.IdleTimeInMilliseconds >= idleMilliseconds)
+                    {
+                        stale.Add(message.MessageId);
+                    }
+                }
+
+                if (stale.Count > 0)
+                {
+                    var claimed = await database.StreamClaimAsync(
+                        _options.StreamName,
+                        _options.ConsumerGroup,
+                        _consumerName,
+                        idleMilliseconds,
+                        [.. stale]).ConfigureAwait(false);
+
+                    await BufferEntriesAsync(claimed).ConfigureAwait(false);
+                }
+
+                if (pending.Length < PendingPageSize)
+                {
+                    return;
+                }
+
+                var nextMinId = pending[^1].MessageId;
+                if (minId is { } previous && nextMinId == previous)
+                {
+                    return;
+                }
+
+                minId = nextMinId;
             }
-
-            var claimed = await database.StreamClaimAsync(
-                _options.StreamName,
-                _options.ConsumerGroup,
-                _consumerName,
-                idleMilliseconds,
-                stale).ConfigureAwait(false);
-
-            BufferEntries(claimed);
         }
-        catch (RedisException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.StreamClaimFailed(exception);
         }
     }
 
-    private void BufferEntries(StreamEntry[] entries)
+    private async Task BufferEntriesAsync(StreamEntry[] entries)
     {
         foreach (var entry in entries)
         {
             var payload = entry[PayloadField];
             if (payload.IsNullOrEmpty)
             {
-                FireAndForgetAck(entry.Id);
+                await AcknowledgeAsync(entry.Id).ConfigureAwait(false);
                 continue;
             }
 
-            var update = JsonSerializer.Deserialize<Update>(payload.ToString(), JsonBotAPI.Options);
+            Update? update;
+            try
+            {
+                update = JsonSerializer.Deserialize(payload.ToString(), JsonBotSerializerContext.Default.Update);
+            }
+            catch (JsonException exception)
+            {
+                _logger.StreamPayloadInvalid(exception);
+                await AcknowledgeAsync(entry.Id).ConfigureAwait(false);
+                continue;
+            }
+
             if (update is null)
             {
-                FireAndForgetAck(entry.Id);
+                await AcknowledgeAsync(entry.Id).ConfigureAwait(false);
                 continue;
             }
 
             _buffer.Enqueue((entry.Id, update));
         }
     }
-
-    private void FireAndForgetAck(RedisValue entryId) => _ = AcknowledgeAsync(entryId).AsTask();
 
     private async ValueTask AcknowledgeAsync(RedisValue entryId)
     {
@@ -196,32 +301,23 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
                 .StreamAcknowledgeAsync(_options.StreamName, _options.ConsumerGroup, entryId)
                 .ConfigureAwait(false);
         }
-        catch (RedisException exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.StreamAckFailed(exception);
         }
     }
 
-    private async Task EnsureGroupAsync()
+    private static async Task<bool> DelayAsync(CancellationToken cancellationToken)
     {
-        if (_groupReady)
-        {
-            return;
-        }
-
         try
         {
-            await _connection.GetDatabase().StreamCreateConsumerGroupAsync(
-                _options.StreamName,
-                _options.ConsumerGroup,
-                StreamPosition.Beginning,
-                createStream: true).ConfigureAwait(false);
+            await Task.Delay(200, cancellationToken).ConfigureAwait(false);
+            return true;
         }
-        catch (RedisException exception) when (exception.Message.Contains("BUSYGROUP", StringComparison.Ordinal))
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            return false;
         }
-
-        _groupReady = true;
     }
 }
 
@@ -235,4 +331,10 @@ internal static partial class RedisUpdateChannelLog
 
     [LoggerMessage(EventId = 3, Level = LogLevel.Warning, Message = "Claiming stale pending entries failed")]
     internal static partial void StreamClaimFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 4, Level = LogLevel.Warning, Message = "Creating the consumer group failed")]
+    internal static partial void StreamGroupFailed(this ILogger logger, Exception exception);
+
+    [LoggerMessage(EventId = 5, Level = LogLevel.Warning, Message = "Discarding a malformed stream entry")]
+    internal static partial void StreamPayloadInvalid(this ILogger logger, Exception exception);
 }

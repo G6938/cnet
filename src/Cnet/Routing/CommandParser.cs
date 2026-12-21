@@ -1,34 +1,69 @@
 namespace Cnet.Routing;
 
-public sealed record ParsedCommand(string Name, string Arguments);
+public readonly ref struct ParsedCommand
+{
+    private readonly ReadOnlySpan<char> _text;
+    private readonly int _nameStart;
+    private readonly int _nameLength;
+    private readonly int _argumentsStart;
+
+    internal ParsedCommand(ReadOnlySpan<char> text, int nameStart, int nameLength, int argumentsStart)
+    {
+        _text = text;
+        _nameStart = nameStart;
+        _nameLength = nameLength;
+        _argumentsStart = argumentsStart;
+    }
+
+    public bool HasValue => _nameLength > 0;
+
+    public ReadOnlySpan<char> NameSpan => _text.Slice(_nameStart, _nameLength);
+
+    public ReadOnlySpan<char> ArgumentsSpan => _text[_argumentsStart..].TrimEnd();
+
+    public string Name => NameSpan.ToString().ToLowerInvariant();
+
+    public string Arguments => ArgumentsSpan.ToString();
+}
 
 public static class CommandParser
 {
     public static bool TryParse(string? text, out ParsedCommand command)
+        => TryParse(text.AsSpan(), out command);
+
+    public static bool TryParse(ReadOnlySpan<char> text, out ParsedCommand command)
     {
-        command = null!;
-        if (string.IsNullOrWhiteSpace(text) || text[0] != '/')
+        command = default;
+
+        if (text.IsEmpty || text[0] != '/')
         {
             return false;
         }
 
         var body = text[1..];
-        var spaceIndex = body.IndexOf(' ', StringComparison.Ordinal);
-        var name = spaceIndex < 0 ? body : body[..spaceIndex];
-        var arguments = spaceIndex < 0 ? string.Empty : body[(spaceIndex + 1)..].Trim();
+        var separator = body.IndexOfAny(' ', '\t', '\n');
+        var nameEnd = separator < 0 ? body.Length : separator;
 
-        var mentionIndex = name.IndexOf('@', StringComparison.Ordinal);
-        if (mentionIndex >= 0)
+        var mention = body[..nameEnd].IndexOf('@');
+        if (mention >= 0)
         {
-            name = name[..mentionIndex];
+            nameEnd = mention;
         }
 
-        if (name.Length == 0)
+        if (nameEnd <= 0)
         {
             return false;
         }
 
-        command = new ParsedCommand(name.ToLowerInvariant(), arguments);
+        var argumentsStart = text.Length;
+        if (separator >= 0)
+        {
+            var remainder = body[(separator + 1)..];
+            var trimmed = remainder.TrimStart();
+            argumentsStart = text.Length - trimmed.Length;
+        }
+
+        command = new ParsedCommand(text, 1, nameEnd, argumentsStart);
         return true;
     }
 }

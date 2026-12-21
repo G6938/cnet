@@ -1,3 +1,4 @@
+using Cnet.Sessions;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.ReplyMarkups;
@@ -12,9 +13,15 @@ public class UpdateContext(Update update, CnetClient client, IServiceProvider se
 
     public Telegram.Bot.ITelegramBotClient Bot => Client.Raw;
 
-    public IServiceProvider Services { get; } = services;
+    public IServiceProvider Services => services is Pipeline.LazyUpdateScopes.DeferredServices deferred
+        ? deferred.Services
+        : services;
 
     public CancellationToken CancellationToken { get; } = cancellationToken;
+
+    internal bool RetryOnFailure { get; set; }
+
+    internal Session? CachedSession { get; set; }
 
     public long? FromId =>
         Update.Message?.From?.Id
@@ -28,12 +35,46 @@ public class UpdateContext(Update update, CnetClient client, IServiceProvider se
         ?? Update.EditedMessage?.From?.LanguageCode
         ?? Update.CallbackQuery?.From.LanguageCode
         ?? Update.InlineQuery?.From.LanguageCode;
+
+    public long? EffectiveChatId => ChatKey(Update);
+
+    internal static long? ChatKey(Update update) =>
+        update.Message?.Chat.Id
+        ?? update.EditedMessage?.Chat.Id
+        ?? update.CallbackQuery?.Message?.Chat.Id
+        ?? update.MyChatMember?.Chat.Id
+        ?? update.ChannelPost?.Chat.Id
+        ?? update.EditedChannelPost?.Chat.Id
+        ?? update.BusinessMessage?.Chat.Id
+        ?? update.EditedBusinessMessage?.Chat.Id
+        ?? update.DeletedBusinessMessages?.Chat.Id
+        ?? update.ChatMember?.Chat.Id
+        ?? update.ChatJoinRequest?.Chat.Id
+        ?? update.MessageReaction?.Chat.Id
+        ?? update.MessageReactionCount?.Chat.Id
+        ?? update.ChatBoost?.Chat.Id
+        ?? update.RemovedChatBoost?.Chat.Id;
 }
 
-public abstract class MessageContextBase(UpdateContext inner, Message message)
-    : UpdateContext(inner.Update, inner.Client, inner.Services, inner.CancellationToken)
+public abstract class MessageContextBase : UpdateContext
 {
-    public Message Message { get; } = message;
+    internal MessageContextBase(Update update, CnetClient client, IServiceProvider services, Message message, CancellationToken token)
+        : base(update, client, services, token) => Message = message;
+
+    protected MessageContextBase(UpdateContext inner, Message message)
+        : base(
+            (inner ?? throw new ArgumentNullException(nameof(inner))).Update,
+            inner.Client,
+            inner.Services,
+            inner.CancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        Message = message;
+        CachedSession = inner.CachedSession;
+    }
+
+    public Message Message { get; }
 
     public long ChatId => Message.Chat.Id;
 
@@ -78,25 +119,59 @@ public abstract class MessageContextBase(UpdateContext inner, Message message)
         => Client.SendChatActionAsync(ChatId, ChatAction.Typing, CancellationToken);
 }
 
-public sealed class CommandContext(UpdateContext inner, Message message, string command, string arguments)
-    : MessageContextBase(inner, message)
+public sealed class CommandContext : MessageContextBase
 {
-    public string Command { get; } = command;
+    public CommandContext(UpdateContext inner, Message message, string command, string arguments)
+        : base(inner, message) => (Command, Arguments) = (command, arguments);
 
-    public string Arguments { get; } = arguments;
+    internal CommandContext(Update update, CnetClient client, IServiceProvider services,
+        Message message, string command, string arguments, Func<CommandContext, Task> handler, CancellationToken token)
+        : base(update, client, services, message, token)
+        => (Command, Arguments, PreparedHandler) = (command, arguments, handler);
+
+    internal Func<CommandContext, Task>? PreparedHandler { get; }
+
+    public string Command { get; }
+
+    public string Arguments { get; }
 }
 
 public sealed class MessageContext(UpdateContext inner, Message message)
     : MessageContextBase(inner, message);
 
-public sealed class CallbackContext(UpdateContext inner, CallbackQuery callbackQuery, string payload)
-    : UpdateContext(inner.Update, inner.Client, inner.Services, inner.CancellationToken)
+public sealed class CallbackContext : UpdateContext
 {
-    public CallbackQuery CallbackQuery { get; } = callbackQuery;
+    private readonly string _data;
+    private readonly int _prefixLength;
+    private string? _payload;
+
+    public CallbackContext(UpdateContext inner, CallbackQuery callbackQuery, string data, int prefixLength)
+        : base(
+            (inner ?? throw new ArgumentNullException(nameof(inner))).Update,
+            inner.Client,
+            inner.Services,
+            inner.CancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(callbackQuery);
+        ArgumentNullException.ThrowIfNull(data);
+
+        CallbackQuery = callbackQuery;
+        _data = data;
+        _prefixLength = prefixLength;
+        CachedSession = inner.CachedSession;
+    }
+
+    public CallbackContext(UpdateContext inner, CallbackQuery callbackQuery, string payload)
+        : this(inner, callbackQuery, payload, 0)
+    {
+        _payload = payload;
+    }
+
+    public CallbackQuery CallbackQuery { get; }
 
     public string Data => CallbackQuery.Data ?? string.Empty;
 
-    public string Payload { get; } = payload;
+    public string Payload => _payload ??= _data[_prefixLength..];
 
     public long UserId => CallbackQuery.From.Id;
 

@@ -1,9 +1,17 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Cnet.BotApi/Cnet.BotApi.csproj" />
+    <Project Path="src/Cnet.Compiler/Cnet.Compiler.csproj" />
     <Project Path="src/Cnet.AspNetCore/Cnet.AspNetCore.csproj" />
     <Project Path="src/Cnet.Metrics/Cnet.Metrics.csproj" />
     <Project Path="src/Cnet.Redis/Cnet.Redis.csproj" />
     <Project Path="src/Cnet.Testing/Cnet.Testing.csproj" />
     <Project Path="src/Cnet/Cnet.csproj" />
+  </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/Cnet.Benchmarks/Cnet.Benchmarks.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Cnet.Tests/Cnet.Tests.csproj" />
   </Folder>
 </Solution>

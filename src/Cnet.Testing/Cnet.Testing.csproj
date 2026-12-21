@@ -6,6 +6,7 @@
     <PackageId>cnet.testing</PackageId>
     <Description>Test harness for cnet Telegram bots: drive commands, messages, and callbacks through your real handler pipeline with a fake bot client, and assert on the outgoing requests — no Telegram connection required.</Description>
     <PackageIcon>logo.png</PackageIcon>
+    <IsAotCompatible>true</IsAotCompatible>
     <PackageTags>telegram;bot;testing;test</PackageTags>
   </PropertyGroup>
 

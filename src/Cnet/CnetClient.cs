@@ -11,24 +11,46 @@ namespace Cnet;
 public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle throttle, IOptions<CnetOptions> options)
 {
     private readonly int _maxAttempts = options.Value.MaxSendAttempts;
-    private User? _me;
+    private readonly Lock _meGate = new();
+    private Task<User>? _meTask;
 
     public ITelegramBotClient Raw { get; } = raw;
 
     public Task<T> ExecuteAsync<T>(Func<ITelegramBotClient, CancellationToken, Task<T>> action, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
-        return RetryExecutor.ExecuteAsync(ct => action(Raw, ct), _maxAttempts, cancellationToken);
+        return RetryExecutor.ExecuteAsync(ct => action(Raw, ct), _maxAttempts, retryTransport: false, cancellationToken);
     }
 
     public Task ExecuteAsync(Func<ITelegramBotClient, CancellationToken, Task> action, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(action);
-        return RetryExecutor.ExecuteAsync(ct => action(Raw, ct), _maxAttempts, cancellationToken);
+        return RetryExecutor.ExecuteAsync(ct => action(Raw, ct), _maxAttempts, retryTransport: false, cancellationToken);
     }
 
-    public async Task<User> GetMeAsync(CancellationToken cancellationToken = default)
-        => _me ??= await ExecuteAsync((bot, ct) => bot.GetMe(ct), cancellationToken).ConfigureAwait(false);
+    public Task<User> GetMeAsync(CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromCanceled<User>(cancellationToken);
+        }
+
+        Task<User> task;
+        lock (_meGate)
+        {
+            if (_meTask is null || _meTask.IsFaulted || _meTask.IsCanceled)
+            {
+                _meTask = LoadMeAsync();
+            }
+
+            task = _meTask;
+        }
+
+        return cancellationToken.CanBeCanceled ? task.WaitAsync(cancellationToken) : task;
+    }
+
+    private async Task<User> LoadMeAsync()
+        => await ExecuteAsync((bot, ct) => bot.GetMe(ct), CancellationToken.None).ConfigureAwait(false);
 
     public async Task<string> GetUsernameAsync(CancellationToken cancellationToken = default)
     {
@@ -37,7 +59,11 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
     }
 
     public async Task<string> BuildDeepLinkAsync(string payload, CancellationToken cancellationToken = default)
-        => "https://t.me/" + await GetUsernameAsync(cancellationToken).ConfigureAwait(false) + "?start=" + payload;
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        return "https://t.me/" + await GetUsernameAsync(cancellationToken).ConfigureAwait(false)
+            + "?start=" + Uri.EscapeDataString(payload);
+    }
 
     public async Task<int> SendTextAsync(
         long chatId,
@@ -48,17 +74,19 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         bool disableLinkPreview = true,
         CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(chatId, cancellationToken).ConfigureAwait(false);
-        var message = await ExecuteAsync(
-            (bot, ct) => bot.SendMessage(
-                chatId,
-                text,
-                parseMode: parseMode,
-                replyParameters: ToReplyParameters(replyToMessageId),
-                linkPreviewOptions: disableLinkPreview ? LinkPreviewOptions.Disabled : null,
-                replyMarkup: keyboard,
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
+        var message = await RetryExecutor.ExecuteStateAsync(
+            (Raw, chatId, text, parseMode, replyToMessageId, disableLinkPreview, keyboard),
+            static (send, ct) => send.Raw.SendMessage(
+                send.chatId,
+                send.text,
+                parseMode: send.parseMode,
+                replyParameters: ToReplyParameters(send.replyToMessageId),
+                linkPreviewOptions: send.disableLinkPreview ? LinkPreviewOptions.Disabled : null,
+                replyMarkup: send.keyboard,
                 cancellationToken: ct),
-            cancellationToken).ConfigureAwait(false);
+            _maxAttempts,
+            retryTransport: false, cancellationToken).ConfigureAwait(false);
 
         return message.MessageId;
     }
@@ -80,7 +108,7 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         ParseMode parseMode,
         CancellationToken cancellationToken)
     {
-        await throttle.WaitAsync(chatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
         await ExecuteAsync(
             (bot, ct) => bot.EditMessageText(
                 chatId,
@@ -98,7 +126,7 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
 
     public async Task<int> SendStickerAsync(long chatId, string stickerFileId, CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(chatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
         var message = await ExecuteAsync(
             (bot, ct) => bot.SendSticker(chatId, InputFile.FromFileId(stickerFileId), cancellationToken: ct),
             cancellationToken).ConfigureAwait(false);
@@ -112,7 +140,7 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         ReplyMarkup? keyboard = null,
         CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(chatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
         var message = await ExecuteAsync(
             (bot, ct) => bot.SendPhoto(
                 chatId,
@@ -131,7 +159,7 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         string? caption = null,
         CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(chatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(chatId, cancellationToken).ConfigureAwait(false);
         var message = await ExecuteAsync(
             (bot, ct) => bot.SendDocument(
                 chatId,
@@ -151,7 +179,7 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         InlineKeyboardMarkup? keyboard = null,
         CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(toChatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(toChatId, cancellationToken).ConfigureAwait(false);
         var copied = await ExecuteAsync(
             (bot, ct) => bot.CopyMessage(
                 toChatId,
@@ -172,11 +200,24 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
     {
         ArgumentNullException.ThrowIfNull(messageIds);
 
-        await throttle.WaitAsync(toChatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(toChatId, cancellationToken).ConfigureAwait(false);
+        var ids = new int[messageIds.Count];
+        for (var i = 0; i < ids.Length; i++)
+        {
+            ids[i] = messageIds[i];
+        }
+
         var copied = await ExecuteAsync(
-            (bot, ct) => bot.CopyMessages(toChatId, fromChatId, [.. messageIds], cancellationToken: ct),
+            (bot, ct) => bot.CopyMessages(toChatId, fromChatId, ids, cancellationToken: ct),
             cancellationToken).ConfigureAwait(false);
-        return [.. copied.Select(messageId => messageId.Id)];
+
+        var result = new int[copied.Length];
+        for (var i = 0; i < result.Length; i++)
+        {
+            result[i] = copied[i].Id;
+        }
+
+        return result;
     }
 
     public async Task AnswerCallbackAsync(
@@ -213,17 +254,16 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
     public Task SetCommandsAsync(IEnumerable<(string Command, string Description)> commands, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(commands);
+        var botCommands = commands.Select(pair => new BotCommand { Command = pair.Command, Description = pair.Description }).ToArray();
 
         return ExecuteAsync(
-            (bot, ct) => bot.SetMyCommands(
-                commands.Select(pair => new BotCommand { Command = pair.Command, Description = pair.Description }),
-                cancellationToken: ct),
+            (bot, ct) => bot.SetMyCommands(botCommands, cancellationToken: ct),
             cancellationToken);
     }
 
     public async Task<int> ForwardAsync(long toChatId, long fromChatId, int messageId, CancellationToken cancellationToken = default)
     {
-        await throttle.WaitAsync(toChatId, cancellationToken).ConfigureAwait(false);
+        await ThrottleAsync(toChatId, cancellationToken).ConfigureAwait(false);
         var forwarded = await ExecuteAsync(
             (bot, ct) => bot.ForwardMessage(toChatId, fromChatId, messageId, cancellationToken: ct),
             cancellationToken).ConfigureAwait(false);
@@ -239,8 +279,14 @@ public sealed partial class CnetClient(ITelegramBotClient raw, IOutboundThrottle
         ArgumentNullException.ThrowIfNull(destination);
 
         var file = await ExecuteAsync((bot, ct) => bot.GetFile(fileId, ct), cancellationToken).ConfigureAwait(false);
-        await Raw.DownloadFile(file.FilePath!, destination, cancellationToken).ConfigureAwait(false);
+        var filePath = file.FilePath ?? throw new InvalidOperationException("The file has no downloadable path.");
+        await Raw.DownloadFile(filePath, destination, cancellationToken).ConfigureAwait(false);
     }
+
+    private ValueTask ThrottleAsync(long chatId, CancellationToken cancellationToken)
+        => throttle is IFastOutboundThrottle fast
+            ? fast.WaitAsyncFast(chatId, cancellationToken)
+            : new ValueTask(throttle.WaitAsync(chatId, cancellationToken));
 
     private static ReplyParameters? ToReplyParameters(int? replyToMessageId)
         => replyToMessageId is int id

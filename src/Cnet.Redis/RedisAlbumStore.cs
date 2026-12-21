@@ -10,33 +10,47 @@ namespace Cnet.Redis;
 public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<CnetRedisOptions> options)
     : IAlbumStore
 {
-    private const string ClaimScript = """
-        local due = redis.call('ZRANGEBYSCORE', KEYS[1], 0, ARGV[1], 'LIMIT', 0, ARGV[2])
-        if #due == 0 then return {} end
-        for i = 1, #due do
-            redis.call('ZREM', KEYS[1], due[i])
-        end
-        return due
+    private const string AddScript = """
+        redis.call('RPUSH', KEYS[1], ARGV[1])
+        redis.call('EXPIRE', KEYS[1], 300)
+        redis.call('ZADD', KEYS[2], ARGV[2], ARGV[3])
+        return 1
         """;
 
-    private static readonly JsonSerializerOptions SerializerOptions = JsonSerializerOptions.Default;
+    private const string ClaimScript = """
+        local due = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])
+        if #due == 0 then
+            return {}
+        end
+        local result = {}
+        for i = 1, #due do
+            local groupKey = due[i]
+            local itemsKey = ARGV[3] .. groupKey
+            local items = redis.call('LRANGE', itemsKey, 0, -1)
+            redis.call('DEL', itemsKey)
+            redis.call('ZREM', KEYS[1], groupKey)
+            result[#result + 1] = #items
+            for j = 1, #items do
+                result[#result + 1] = items[j]
+            end
+        end
+        return result
+        """;
 
     public async ValueTask AddAsync(Message message, TimeSpan flushDelay, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
 
         var groupKey = message.Chat.Id + ":" + message.MediaGroupId;
         var database = connection.GetDatabase();
-        var payload = JsonSerializer.Serialize(message, JsonBotAPI.Options);
+        var payload = JsonSerializer.Serialize(message, JsonBotSerializerContext.Default.Message);
         var dueAt = DateTimeOffset.UtcNow.Add(flushDelay).ToUnixTimeMilliseconds();
 
-        var batch = database.CreateBatch();
-        var push = batch.ListRightPushAsync(ItemsKey(groupKey), payload);
-        var expire = batch.KeyExpireAsync(ItemsKey(groupKey), TimeSpan.FromMinutes(5));
-        var schedule = batch.SortedSetAddAsync(DueKey(), groupKey, dueAt);
-        batch.Execute();
-
-        await Task.WhenAll(push, expire, schedule).ConfigureAwait(false);
+        await database.ScriptEvaluateAsync(
+            AddScript,
+            [ItemsKey(groupKey), DueKey()],
+            [payload, dueAt, groupKey]).ConfigureAwait(false);
     }
 
     public async ValueTask<IReadOnlyList<IReadOnlyList<Message>>> CollectDueAsync(CancellationToken cancellationToken = default)
@@ -45,33 +59,46 @@ public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<
 
         var database = connection.GetDatabase();
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-
-        var claimed = (RedisValue[]?)await database.ScriptEvaluateAsync(
+        var raw = await database.ScriptEvaluateAsync(
             ClaimScript,
             [DueKey()],
-            [now, 16]).ConfigureAwait(false);
+            [now, 16, ItemsKeyPrefix()]).ConfigureAwait(false);
 
-        if (claimed is null || claimed.Length == 0)
+        var result = (RedisResult[]?)raw;
+        if (result is null || result.Length == 0)
         {
             return [];
         }
 
-        var albums = new List<IReadOnlyList<Message>>(claimed.Length);
-        foreach (var groupKey in claimed)
+        var albums = new List<IReadOnlyList<Message>>();
+        var index = 0;
+        while (index < result.Length)
         {
-            var itemsKey = ItemsKey(groupKey.ToString());
-            var payloads = await database.ListRangeAsync(itemsKey).ConfigureAwait(false);
-            await database.KeyDeleteAsync(itemsKey).ConfigureAwait(false);
+            if (!int.TryParse(result[index].ToString(), out var count) || count < 0)
+            {
+                break;
+            }
 
-            var messages = payloads
-                .Select(payload => JsonSerializer.Deserialize<Message>(payload.ToString(), JsonBotAPI.Options))
-                .Where(message => message is not null)
-                .Select(message => message!)
-                .OrderBy(message => message.Id)
-                .ToList();
+            index++;
+            var messages = new List<Message>(count);
+            for (var i = 0; i < count && index < result.Length; i++, index++)
+            {
+                try
+                {
+                    var message = JsonSerializer.Deserialize(result[index].ToString(), JsonBotSerializerContext.Default.Message);
+                    if (message is not null)
+                    {
+                        messages.Add(message);
+                    }
+                }
+                catch (JsonException)
+                {
+                }
+            }
 
             if (messages.Count > 0)
             {
+                messages.Sort(static (left, right) => left.Id.CompareTo(right.Id));
                 albums.Add(messages);
             }
         }
@@ -79,7 +106,9 @@ public sealed class RedisAlbumStore(IConnectionMultiplexer connection, IOptions<
         return albums;
     }
 
-    private string ItemsKey(string groupKey) => options.Value.KeyPrefix + ":album:items:" + groupKey;
+    private string ItemsKeyPrefix() => options.Value.KeyPrefix + ":{album}:items:";
 
-    private string DueKey() => options.Value.KeyPrefix + ":album:due";
+    private string ItemsKey(string groupKey) => ItemsKeyPrefix() + groupKey;
+
+    private string DueKey() => options.Value.KeyPrefix + ":{album}:due";
 }
