@@ -174,8 +174,11 @@ public sealed class SchemaCoverageTests
                 .Select(field => field.GetProperty("name").GetString()!)
                 .ToHashSet(StringComparer.Ordinal);
 
+            // Only what reaches the wire is compared: extension data and [JsonIgnore] members are not
+            // part of the documented object shape.
             var modelled = model.GetProperties(BindingFlags.Public | BindingFlags.Instance)
                 .Where(property => property.GetCustomAttribute<System.Text.Json.Serialization.JsonExtensionDataAttribute>() is null)
+                .Where(property => property.GetCustomAttribute<System.Text.Json.Serialization.JsonIgnoreAttribute>() is null)
                 .Select(property => SnakeCase(property.Name))
                 .Where(name => !name.StartsWith("additional_data", StringComparison.Ordinal));
 

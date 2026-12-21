@@ -238,7 +238,10 @@ Read this honestly:
 - **Serialising the request through `SerializeToUtf8Bytes` was measured and reverted.** It looked
   cheaper but allocated 0.45 KB more per send than `JsonContent`, because the latter reuses its
   buffer writer. The table above is what survived measurement.
-- **Parsing is still 17% slower than Telegram.Bot while allocating a quarter less.**
+- **A retained-document parse was measured and rejected.** Keeping one `JsonDocument` per message
+  instead of a dictionary of unknown fields sounds cheaper, but measured 2.77 µs and 2.35 KB against
+  1.31 µs and 1.84 KB for the current path, so it is not in the tree.
+- **Parsing is still 19% slower than Telegram.Bot while allocating 35% less.**
   `UpdateParseBenchmarks` measured earlier, not in today's run, that capturing unknown fields costs
   **0.53 µs and 1 KB per update** (2.41 µs / 1792 B against 1.87 µs / 744 B for
   a model that drops them). That is the price of
