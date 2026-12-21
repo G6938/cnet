@@ -5,6 +5,12 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-21
+
+### Changed
+
+- Clarified benchmark measurements, methodology and upgrade guidance in the package and repository documentation.
+
 ## [1.8.0] - 2026-12-21
 
 Targets .NET 10 LTS and Bot API 10.5, and reworks the per-update path against
