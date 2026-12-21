@@ -9,9 +9,8 @@
 ![.NET 10](https://img.shields.io/badge/.NET-10.0-512BD4.svg)
 ![Bot API 10.5](https://img.shields.io/badge/Bot%20API-10.5-2CA5E0.svg)
 
-Telegram bot toolkit for .NET 10 — strongly typed handlers, built-in flood
-control and automatic retry, sessions and FSM, media-group aggregation, long
-polling, and hardened webhooks.
+Telegram bot toolkit for .NET 10 with typed handlers, rate limiting, sessions,
+polling, and webhooks. cnet uses Telegram.Bot for Bot API communication.
 
 ## Quick start
 
@@ -59,18 +58,33 @@ app.MapCnetWebhook();
 
 ## Highlights
 
-- Typed turns: command, callback, message, and album handlers each receive a
-  dedicated context with exactly the operations that interaction supports
+- Typed command, callback, message, and album handler contexts
 - Automatic retry on 429 (`retry_after` respected); ambiguous transport failures are not retried by default
 - Proactive outbound throttle: 30 msg/s global, 1 msg/s per chat, on by default
 - Sessions and FSM with `OnState(...)` routing and pluggable storage
 - Media-group aggregation: whole albums arrive as one event
 - Inbound per-user rate limiting, replay protection, global error hook
 - Class-based handlers with constructor injection
-- Bounded update queue with backpressure and graceful shutdown
+- Bounded update queue with backpressure
+- Optional per-chat isolation and ordered processing within one hosted processor
 - Wrappers for every common send and management operation, plus `ctx.Bot` for
   direct IntelliSense access to all 180+ Bot API 10.5 methods (rich messages,
   guardian bots, gifts, business accounts). Direct `ctx.Bot` calls use Telegram.Bot's own policy
+
+## Performance
+
+BenchmarkDotNet ShortRun measurements on Apple M5, .NET 10.0.5. The recorded
+phase-one baseline and current lazy-scope measurements were run separately.
+They include input allocation, replay protection, chat isolation, and a fake
+client. They do not measure Telegram network latency or process RAM.
+
+| Workload | Phase one | Current | Change |
+|---|---:|---:|---:|
+| Command without reply, allocated | 1,016 B | 472 B | -53.5% |
+| Command with simulated reply, allocated | 2,728 B | 1,896 B | -30.5% |
+
+The baseline is a historical recording. See the [performance report](https://github.com/G6938/cnet/blob/main/docs/PERFORMANCE.md)
+for the exact version, graph, limitations, and commands to reproduce the current measurements.
 
 ## Documentation
 
