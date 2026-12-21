@@ -10,7 +10,7 @@ namespace Cnet.BotApi;
 public sealed partial class BotClient
 {
     public Task<BotMessage> SendPhotoAsync(
-        long chatId,
+        BotChatId chatId,
         string photo,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -31,7 +31,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendDocumentAsync(
-        long chatId,
+        BotChatId chatId,
         string document,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -52,7 +52,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendStickerAsync(
-        long chatId,
+        BotChatId chatId,
         string sticker,
         SendMessageOptions? options = null,
         CancellationToken cancellationToken = default)
@@ -70,8 +70,8 @@ public sealed partial class BotClient
             cancellationToken);
 
     public async Task<int> CopyMessageAsync(
-        long chatId,
-        long fromChatId,
+        BotChatId chatId,
+        BotChatId fromChatId,
         int messageId,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -95,7 +95,7 @@ public sealed partial class BotClient
     }
 }
 
-internal sealed record SendPhotoRequest(long ChatId, string Photo)
+internal sealed record SendPhotoRequest(BotChatId ChatId, string Photo)
 {
     public string? Caption { get; init; }
 
@@ -110,7 +110,7 @@ internal sealed record SendPhotoRequest(long ChatId, string Photo)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record SendDocumentRequest(long ChatId, string Document)
+internal sealed record SendDocumentRequest(BotChatId ChatId, string Document)
 {
     public string? Caption { get; init; }
 
@@ -125,7 +125,7 @@ internal sealed record SendDocumentRequest(long ChatId, string Document)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record SendStickerRequest(long ChatId, string Sticker)
+internal sealed record SendStickerRequest(BotChatId ChatId, string Sticker)
 {
     public BotReplyMarkup? ReplyMarkup { get; init; }
 
@@ -136,7 +136,7 @@ internal sealed record SendStickerRequest(long ChatId, string Sticker)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record CopyMessageRequest(long ChatId, long FromChatId, int MessageId)
+internal sealed record CopyMessageRequest(BotChatId ChatId, BotChatId FromChatId, int MessageId)
 {
     public string? Caption { get; init; }
 

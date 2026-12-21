@@ -20,7 +20,40 @@ public sealed class AdapterUpdateMappingTests
         ("edited_message", """{"message_id":8,"date":2,"chat":{"id":1,"type":"private"},"text":"edited"}"""),
         ("channel_post", """{"message_id":9,"date":3,"chat":{"id":2,"type":"channel","title":"c"},"text":"post"}"""),
         ("edited_channel_post", """{"message_id":10,"date":4,"chat":{"id":2,"type":"channel","title":"c"},"text":"post2"}"""),
+        ("inline_query", """{"id":"iq","from":{"id":1,"is_bot":false,"first_name":"A"},"query":"cnet","offset":""}"""),
+        ("chosen_inline_result", """{"result_id":"r1","from":{"id":1,"is_bot":false,"first_name":"A"},"query":"cnet"}"""),
+        ("poll", """{"id":"p1","question":"q?","options":[{"text":"a","voter_count":1},{"text":"b","voter_count":0}],"total_voter_count":1,"is_closed":false,"is_anonymous":true,"type":"regular","allows_multiple_answers":false}"""),
+        ("poll_answer", """{"poll_id":"p1","user":{"id":1,"is_bot":false,"first_name":"A"},"option_ids":[0]}"""),
+        ("chat_join_request", """{"chat":{"id":-100,"type":"supergroup","title":"g"},"from":{"id":1,"is_bot":false,"first_name":"A"},"user_chat_id":1,"date":5}"""),
+        ("message_reaction", """{"chat":{"id":1,"type":"private"},"message_id":5,"date":5,"old_reaction":[],"new_reaction":[{"type":"emoji","emoji":"👍"}]}"""),
+        ("message_reaction_count", """{"chat":{"id":1,"type":"private"},"message_id":5,"date":5,"reactions":[{"type":{"type":"emoji","emoji":"👍"},"total_count":1}]}"""),
+        ("my_chat_member", """{"chat":{"id":1,"type":"private"},"from":{"id":1,"is_bot":false,"first_name":"A"},"date":5,"old_chat_member":{"status":"member","user":{"id":1,"is_bot":false,"first_name":"A"}},"new_chat_member":{"status":"administrator","user":{"id":1,"is_bot":false,"first_name":"A"}}}"""),
+        ("chat_member", """{"chat":{"id":1,"type":"private"},"from":{"id":1,"is_bot":false,"first_name":"A"},"date":5,"old_chat_member":{"status":"member","user":{"id":1,"is_bot":false,"first_name":"A"}},"new_chat_member":{"status":"left","user":{"id":1,"is_bot":false,"first_name":"A"}}}"""),
+        ("pre_checkout_query", """{"id":"pc","from":{"id":1,"is_bot":false,"first_name":"A"},"currency":"USD","total_amount":100,"invoice_payload":"x"}"""),
+        ("shipping_query", """{"id":"sq","from":{"id":1,"is_bot":false,"first_name":"A"},"invoice_payload":"x","shipping_address":{"country_code":"US","state":"CA","city":"SF","street_line1":"1","street_line2":"","post_code":"94100"}}"""),
     ];
+
+    /// <summary>
+    /// The reference documents 29 update kinds and the adapter builds all of them, so nothing a bot
+    /// can subscribe to arrives as an empty object.
+    /// </summary>
+    [Fact]
+    public void EveryDocumentedUpdateKindIsMapped()
+    {
+        using var schema = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "schema", "telegram-bot-api-10.5.json")));
+        var documented = schema.RootElement.GetProperty("types").EnumerateArray()
+            .Single(type => type.GetProperty("name").GetString() == "Update")
+            .GetProperty("fields").EnumerateArray()
+            .Select(field => field.GetProperty("name").GetString()!)
+            .Where(name => name != "update_id")
+            .ToArray();
+
+        var missing = documented.Except(TelegramModelMapper.MappedKinds, StringComparer.Ordinal).ToArray();
+
+        Assert.Equal(29, documented.Length);
+        Assert.Empty(missing);
+    }
 
     [Fact]
     public void EveryModelledKindSurvivesTheConversion()
@@ -28,6 +61,9 @@ public sealed class AdapterUpdateMappingTests
         foreach (var (kind, json) in Mapped)
         {
             var update = Engine(kind, json);
+
+            Assert.Null(update.UnmappedKind());
+
             var converted = update.ToTelegram();
 
             Assert.Equal(update.UpdateId, converted.Id);
@@ -47,6 +83,39 @@ public sealed class AdapterUpdateMappingTests
                 case "edited_channel_post":
                     Assert.Equal("post2", converted.EditedChannelPost?.Text);
                     break;
+                case "inline_query":
+                    Assert.Equal("cnet", converted.InlineQuery?.Query);
+                    break;
+                case "chosen_inline_result":
+                    Assert.Equal("r1", converted.ChosenInlineResult?.ResultId);
+                    break;
+                case "poll":
+                    Assert.Equal("q?", converted.Poll?.Question);
+                    break;
+                case "poll_answer":
+                    Assert.Equal("p1", converted.PollAnswer?.PollId);
+                    break;
+                case "chat_join_request":
+                    Assert.Equal(1, converted.ChatJoinRequest?.From.Id);
+                    break;
+                case "message_reaction":
+                    Assert.Equal(5, converted.MessageReaction?.MessageId);
+                    break;
+                case "message_reaction_count":
+                    Assert.Equal(5, converted.MessageReactionCount?.MessageId);
+                    break;
+                case "my_chat_member":
+                    Assert.Equal(ChatMemberStatus.Administrator, converted.MyChatMember?.NewChatMember.Status);
+                    break;
+                case "chat_member":
+                    Assert.Equal(ChatMemberStatus.Left, converted.ChatMember?.NewChatMember.Status);
+                    break;
+                case "pre_checkout_query":
+                    Assert.Equal(100, converted.PreCheckoutQuery?.TotalAmount);
+                    break;
+                case "shipping_query":
+                    Assert.Equal("US", converted.ShippingQuery?.ShippingAddress.CountryCode);
+                    break;
             }
         }
     }
@@ -63,9 +132,8 @@ public sealed class AdapterUpdateMappingTests
     }
 
     [Theory]
-    [InlineData("inline_query", """{"id":"iq","from":{"id":1,"is_bot":false,"first_name":"A"},"query":"q","offset":""}""")]
-    [InlineData("message_reaction", """{"chat":{"id":1,"type":"private"},"message_id":5,"date":1,"old_reaction":[],"new_reaction":[]}""")]
-    [InlineData("my_chat_member", """{"chat":{"id":1,"type":"private"},"from":{"id":1,"is_bot":false,"first_name":"A"},"date":1,"old_chat_member":{"status":"member","user":{"id":1,"is_bot":false,"first_name":"A"}},"new_chat_member":{"status":"member","user":{"id":1,"is_bot":false,"first_name":"A"}}}""")]
+    [InlineData("brand_new_update", """{"id":"x"}""")]
+    [InlineData("scheduled_gift", """{"id":"g"}""")]
     public void AnUnmappedKindIsRefusedWithItsName(string kind, string json)
     {
         var update = Engine(kind, json);
@@ -80,7 +148,7 @@ public sealed class AdapterUpdateMappingTests
     /// path where a kind the mapper cannot build would cost the whole batch.
     /// </summary>
     [Fact]
-    public async Task APollDeliversTheMappedKindsAndSkipsTheRest()
+    public async Task APollDeliversEveryDocumentedKindInTheBatch()
     {
         ITelegramBotClient bot = new TelegramBotAdapter(new BotClient("123:test", new HttpClient(RecordingHttpHandler
             .Serving(("getUpdates", "responses/mixed-updates.json")))))
@@ -90,10 +158,13 @@ public sealed class AdapterUpdateMappingTests
 
         var updates = await bot.GetUpdates();
 
-        Assert.Equal([41, 44], Array.ConvertAll(updates, update => update.Id));
+        // Nothing in the batch is skipped any more: all four kinds are documented and mapped.
+        Assert.Equal([41, 42, 43, 44], Array.ConvertAll(updates, update => update.Id));
         Assert.Equal("hello", updates[0].Message?.Text);
-        Assert.Equal(UpdateType.ChannelPost, updates[1].Type);
-        Assert.Equal("post", updates[1].ChannelPost?.Text);
+        Assert.Equal("cnet", updates[1].InlineQuery?.Query);
+        Assert.Equal(UpdateType.MessageReaction, updates[2].Type);
+        Assert.Equal(UpdateType.ChannelPost, updates[3].Type);
+        Assert.Equal("post", updates[3].ChannelPost?.Text);
     }
 
     [Fact]
@@ -102,7 +173,7 @@ public sealed class AdapterUpdateMappingTests
         var sink = new RecordingSink();
         var bot = new TelegramBotAdapter(
             new BotClient("123:test", new HttpClient(RecordingHttpHandler
-                .Serving(("getUpdates", "responses/mixed-updates.json")))),
+                .Serving(("getUpdates", "responses/unknown-kind-updates.json")))),
             logger: null,
             sink)
         {
@@ -111,8 +182,8 @@ public sealed class AdapterUpdateMappingTests
 
         var updates = await bot.GetUpdates();
 
-        Assert.Equal(2, updates.Length);
-        Assert.Equal(["inline_query", "message_reaction"], sink.Kinds);
+        Assert.Single(updates);
+        Assert.Equal(["brand_new_update", "scheduled_gift"], sink.Kinds);
         Assert.Equal([42, 43], sink.UpdateIds);
         Assert.All(sink.Updates, update => Assert.NotNull(update.AdditionalData));
     }
@@ -139,7 +210,7 @@ public sealed class AdapterUpdateMappingTests
     {
         var bot = new TelegramBotAdapter(
             new BotClient("123:test", new HttpClient(RecordingHttpHandler
-                .Serving(("getUpdates", "responses/mixed-updates.json")))),
+                .Serving(("getUpdates", "responses/unknown-kind-updates.json")))),
             logger: null,
             new ThrowingSink())
         {
@@ -161,14 +232,14 @@ public sealed class AdapterUpdateMappingTests
             {
                 var bot = new TelegramBotAdapter(
                     new BotClient("123:test", new HttpClient(RecordingHttpHandler
-                        .Serving(("getUpdates", "responses/mixed-updates.json")))),
+                        .Serving(("getUpdates", "responses/unknown-kind-updates.json")))),
                     logger: null,
                     sink)
                 {
                     UnmappedUpdates = UnmappedUpdateKind.Skip,
                 };
 
-                Assert.Equal(2, (await bot.GetUpdates()).Length);
+                Assert.Single(await bot.GetUpdates());
             }
 
             var lines = await File.ReadAllLinesAsync(path);
@@ -176,14 +247,12 @@ public sealed class AdapterUpdateMappingTests
 
             using var first = JsonDocument.Parse(lines[0]);
             Assert.Equal(42, first.RootElement.GetProperty("update_id").GetInt32());
-            Assert.Equal("inline_query", first.RootElement.GetProperty("kind").GetString());
-            Assert.Equal("cnet", first.RootElement.GetProperty("payload").GetProperty("query").GetString());
+            Assert.Equal("brand_new_update", first.RootElement.GetProperty("kind").GetString());
+            Assert.Equal("x", first.RootElement.GetProperty("payload").GetProperty("id").GetString());
 
             using var second = JsonDocument.Parse(lines[1]);
-            Assert.Equal("message_reaction", second.RootElement.GetProperty("kind").GetString());
-            Assert.Equal(
-                "👍",
-                second.RootElement.GetProperty("payload").GetProperty("new_reaction")[0].GetProperty("emoji").GetString());
+            Assert.Equal("scheduled_gift", second.RootElement.GetProperty("kind").GetString());
+            Assert.Equal("g", second.RootElement.GetProperty("payload").GetProperty("id").GetString());
         }
         finally
         {
@@ -201,11 +270,11 @@ public sealed class AdapterUpdateMappingTests
     public async Task APollRefusesTheBatchWhenThePolicyIsToThrow()
     {
         ITelegramBotClient bot = new TelegramBotAdapter(new BotClient("123:test", new HttpClient(RecordingHttpHandler
-            .Serving(("getUpdates", "responses/mixed-updates.json")))));
+            .Serving(("getUpdates", "responses/unknown-kind-updates.json")))));
 
         var error = await Assert.ThrowsAsync<NotSupportedException>(() => bot.GetUpdates());
 
-        Assert.Contains("inline_query", error.Message, StringComparison.Ordinal);
+        Assert.Contains("brand_new_update", error.Message, StringComparison.Ordinal);
     }
 
     /// <summary>

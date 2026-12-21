@@ -9,14 +9,14 @@ namespace Cnet.BotApi;
 public sealed partial class BotClient
 {
     public Task<BotMessage> EditMessageTextAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         string text,
         CancellationToken cancellationToken = default)
         => EditMessageTextAsync(chatId, messageId, text, null, cancellationToken);
 
     public Task<BotMessage> EditMessageTextAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         string text,
         EditMessageOptions? options,
@@ -34,7 +34,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> EditMessageCaptionAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         string? caption,
         string? parseMode = null,
@@ -52,7 +52,7 @@ public sealed partial class BotClient
             BotJsonContext.Default.ApiResponseBotMessage,
             cancellationToken);
 
-    public Task<bool> DeleteMessageAsync(long chatId, int messageId, CancellationToken cancellationToken = default)
+    public Task<bool> DeleteMessageAsync(BotChatId chatId, int messageId, CancellationToken cancellationToken = default)
         => SendAsync(
             "deleteMessage",
             new DeleteMessageRequest(chatId, messageId),
@@ -72,7 +72,7 @@ public sealed partial class BotClient
             MessageEditJsonContext.Default.ApiResponseBoolean,
             cancellationToken);
 
-    public Task<bool> SendChatActionAsync(long chatId, string action, CancellationToken cancellationToken = default)
+    public Task<bool> SendChatActionAsync(BotChatId chatId, string action, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(action);
         return SendAsync(
@@ -84,7 +84,7 @@ public sealed partial class BotClient
     }
 
     public Task<bool> SetMessageReactionAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         string emoji,
         CancellationToken cancellationToken = default)
@@ -101,7 +101,7 @@ public sealed partial class BotClient
 
 public sealed record BotReaction(string Type, string Emoji);
 
-internal sealed record EditMessageTextRequest(long ChatId, int MessageId, string Text)
+internal sealed record EditMessageTextRequest(BotChatId ChatId, int MessageId, string Text)
 {
     public string? ParseMode { get; init; }
 
@@ -109,7 +109,7 @@ internal sealed record EditMessageTextRequest(long ChatId, int MessageId, string
 
     public BotLinkPreviewOptions? LinkPreviewOptions { get; init; }
 }
-internal sealed record EditMessageCaptionRequest(long ChatId, int MessageId)
+internal sealed record EditMessageCaptionRequest(BotChatId ChatId, int MessageId)
 {
     public string? Caption { get; init; }
 
@@ -118,10 +118,10 @@ internal sealed record EditMessageCaptionRequest(long ChatId, int MessageId)
     public BotReplyMarkup? ReplyMarkup { get; init; }
 }
 
-internal sealed record DeleteMessageRequest(long ChatId, int MessageId);
+internal sealed record DeleteMessageRequest(BotChatId ChatId, int MessageId);
 internal sealed record AnswerCallbackQueryRequest(string CallbackQueryId, string? Text, bool? ShowAlert);
-internal sealed record SendChatActionRequest(long ChatId, string Action);
-internal sealed record SetMessageReactionRequest(long ChatId, int MessageId, BotReaction[] Reaction);
+internal sealed record SendChatActionRequest(BotChatId ChatId, string Action);
+internal sealed record SetMessageReactionRequest(BotChatId ChatId, int MessageId, BotReaction[] Reaction);
 
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower,

@@ -13,7 +13,7 @@ namespace Cnet.BotApi;
 public sealed partial class BotClient
 {
     public Task<BotMessage> SendPhotoAsync(
-        long chatId,
+        BotChatId chatId,
         Stream photo,
         string fileName,
         string? caption = null,
@@ -43,7 +43,7 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessage> SendDocumentAsync(
-        long chatId,
+        BotChatId chatId,
         Stream document,
         string fileName,
         string? caption = null,
@@ -73,7 +73,7 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessage> SendStickerAsync(
-        long chatId,
+        BotChatId chatId,
         Stream sticker,
         string fileName,
         SendMessageOptions? options = null,

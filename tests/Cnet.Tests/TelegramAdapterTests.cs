@@ -177,18 +177,25 @@ public sealed class TelegramAdapterTests
     }
 
     [Fact]
-    public async Task AdapterRefusesAnUploadItCannotSerialise()
+    public async Task AdapterUploadsTheStickerFileAsMultipart()
     {
-        var handler = RecordingHttpHandler.Serving();
+        var handler = RecordingHttpHandler.Serving(("uploadStickerFile", "methods/uploadStickerFile.json"));
         var bot = new TelegramBotAdapter(new BotClient(Token, new HttpClient(handler)));
 
         await using var stream = new MemoryStream("sticker"u8.ToArray());
 
-        var error = await Assert.ThrowsAsync<NotSupportedException>(
-            () => bot.UploadStickerFile(100, InputFile.FromStream(stream, "s.webp"), StickerFormat.Static, cancellationToken: default));
+        var file = await bot.UploadStickerFile(100, InputFile.FromStream(stream, "s.webp"), StickerFormat.Static, cancellationToken: default);
 
-        Assert.Contains("uploadStickerFile", error.Message, StringComparison.Ordinal);
-        Assert.Empty(handler.Requests);
+        Assert.NotNull(file);
+
+        var sent = handler.Single("uploadStickerFile");
+        Assert.Equal("multipart/form-data", sent.ContentType);
+        Assert.Contains("name=sticker; filename=s.webp", sent.Body, StringComparison.Ordinal);
+        Assert.Contains("static", sent.Body, StringComparison.Ordinal);
+
+        // The bytes travel with the request; a reference would arrive at Telegram without them.
+        Assert.Contains("sticker", sent.Body, StringComparison.Ordinal);
+        Assert.True(stream.CanRead, "The caller's stream stays open.");
     }
 
     private static List<string> Flatten(string json)

@@ -302,6 +302,7 @@ public sealed class ParityTests
             "responses/get_me.json",
             "responses/get_updates.json",
             "responses/mixed-updates.json",
+            "responses/unknown-kind-updates.json",
             "responses/send_animation.json",
             "responses/send_audio.json",
             "responses/send_contact.json",

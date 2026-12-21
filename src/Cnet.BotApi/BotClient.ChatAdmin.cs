@@ -10,13 +10,13 @@ namespace Cnet.BotApi;
 /// </summary>
 public sealed partial class BotClient
 {
-    public Task<BotChat> GetChatAsync(long chatId, CancellationToken cancellationToken = default)
+    public Task<BotChat> GetChatAsync(BotChatId chatId, CancellationToken cancellationToken = default)
         => SendAsync("getChat", new ChatIdRequest(chatId), AdminJsonContext.Default.ChatIdRequest, AdminJsonContext.Default.ApiResponseBotChat, cancellationToken);
 
-    public Task<BotChatMember> GetChatMemberAsync(long chatId, long userId, CancellationToken cancellationToken = default)
+    public Task<BotChatMember> GetChatMemberAsync(BotChatId chatId, long userId, CancellationToken cancellationToken = default)
         => SendAsync("getChatMember", new ChatMemberRequest(chatId, userId), AdminJsonContext.Default.ChatMemberRequest, AdminJsonContext.Default.ApiResponseBotChatMember, cancellationToken);
 
-    public Task<BotChatMember[]> GetChatAdministratorsAsync(long chatId, CancellationToken cancellationToken = default)
+    public Task<BotChatMember[]> GetChatAdministratorsAsync(BotChatId chatId, CancellationToken cancellationToken = default)
         => SendAsync(
             "getChatAdministrators",
             new ChatIdRequest(chatId),
@@ -24,11 +24,11 @@ public sealed partial class BotClient
             AdminJsonContext.Default.ApiResponseBotChatMemberArray,
             cancellationToken);
 
-    public Task<int> GetChatMemberCountAsync(long chatId, CancellationToken cancellationToken = default)
+    public Task<int> GetChatMemberCountAsync(BotChatId chatId, CancellationToken cancellationToken = default)
         => SendAsync("getChatMemberCount", new ChatIdRequest(chatId), AdminJsonContext.Default.ChatIdRequest, AdminJsonContext.Default.ApiResponseInt32, cancellationToken);
 
     public Task<bool> BanChatMemberAsync(
-        long chatId,
+        BotChatId chatId,
         long userId,
         int? untilDate = null,
         bool? revokeMessages = null,
@@ -41,7 +41,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<bool> UnbanChatMemberAsync(
-        long chatId,
+        BotChatId chatId,
         long userId,
         bool? onlyIfBanned = null,
         CancellationToken cancellationToken = default)
@@ -53,7 +53,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<bool> RestrictChatMemberAsync(
-        long chatId,
+        BotChatId chatId,
         long userId,
         BotChatPermissions permissions,
         bool? useIndependentChatPermissions = null,
@@ -75,7 +75,7 @@ public sealed partial class BotClient
     }
 
     public Task<bool> PromoteChatMemberAsync(
-        long chatId,
+        BotChatId chatId,
         long userId,
         BotChatAdminRights rights,
         CancellationToken cancellationToken = default)
@@ -104,17 +104,17 @@ public sealed partial class BotClient
             cancellationToken);
     }
 
-    public Task<bool> LeaveChatAsync(long chatId, CancellationToken cancellationToken = default)
+    public Task<bool> LeaveChatAsync(BotChatId chatId, CancellationToken cancellationToken = default)
         => SendAsync("leaveChat", new ChatIdRequest(chatId), AdminJsonContext.Default.ChatIdRequest, AdminJsonContext.Default.ApiResponseBoolean, cancellationToken);
 
-    public Task<bool> SetChatTitleAsync(long chatId, string title, CancellationToken cancellationToken = default)
+    public Task<bool> SetChatTitleAsync(BotChatId chatId, string title, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
 
         return SendAsync("setChatTitle", new SetChatTitleRequest(chatId, title), AdminJsonContext.Default.SetChatTitleRequest, AdminJsonContext.Default.ApiResponseBoolean, cancellationToken);
     }
 
-    public Task<bool> SetChatDescriptionAsync(long chatId, string? description = null, CancellationToken cancellationToken = default)
+    public Task<bool> SetChatDescriptionAsync(BotChatId chatId, string? description = null, CancellationToken cancellationToken = default)
         => SendAsync(
             "setChatDescription",
             new SetChatDescriptionRequest(chatId) { Description = description },
@@ -123,7 +123,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotChatInviteLink> CreateChatInviteLinkAsync(
-        long chatId,
+        BotChatId chatId,
         string? name = null,
         int? expireDate = null,
         int? memberLimit = null,
@@ -228,30 +228,30 @@ public sealed record BotChatInviteLink(string InviteLink, bool CreatesJoinReques
     [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
 }
 
-internal sealed record ChatIdRequest(long ChatId);
+internal sealed record ChatIdRequest(BotChatId ChatId);
 
-internal sealed record ChatMemberRequest(long ChatId, long UserId);
+internal sealed record ChatMemberRequest(BotChatId ChatId, long UserId);
 
-internal sealed record BanChatMemberRequest(long ChatId, long UserId)
+internal sealed record BanChatMemberRequest(BotChatId ChatId, long UserId)
 {
     public int? UntilDate { get; init; }
 
     public bool? RevokeMessages { get; init; }
 }
 
-internal sealed record UnbanChatMemberRequest(long ChatId, long UserId)
+internal sealed record UnbanChatMemberRequest(BotChatId ChatId, long UserId)
 {
     public bool? OnlyIfBanned { get; init; }
 }
 
-internal sealed record RestrictChatMemberRequest(long ChatId, long UserId, BotChatPermissions Permissions)
+internal sealed record RestrictChatMemberRequest(BotChatId ChatId, long UserId, BotChatPermissions Permissions)
 {
     public bool? UseIndependentChatPermissions { get; init; }
 
     public int? UntilDate { get; init; }
 }
 
-internal sealed record PromoteChatMemberRequest(long ChatId, long UserId)
+internal sealed record PromoteChatMemberRequest(BotChatId ChatId, long UserId)
 {
     public bool? IsAnonymous { get; init; }
 
@@ -278,14 +278,14 @@ internal sealed record PromoteChatMemberRequest(long ChatId, long UserId)
     public bool? CanManageTopics { get; init; }
 }
 
-internal sealed record SetChatTitleRequest(long ChatId, string Title);
+internal sealed record SetChatTitleRequest(BotChatId ChatId, string Title);
 
-internal sealed record SetChatDescriptionRequest(long ChatId)
+internal sealed record SetChatDescriptionRequest(BotChatId ChatId)
 {
     public string? Description { get; init; }
 }
 
-internal sealed record CreateChatInviteLinkRequest(long ChatId)
+internal sealed record CreateChatInviteLinkRequest(BotChatId ChatId)
 {
     public string? Name { get; init; }
 

@@ -25,6 +25,13 @@ public sealed partial class UpdateProcessorService(
     {
         await Task.Yield();
 
+        if (options.Value.RetryFailedLeasedUpdates && !channel.ReportsAttempts)
+        {
+            // The cap still applies, but only inside this process: a restart or a second replica
+            // starts counting from zero. Saying so beats discovering it during an incident.
+            logger.AttemptCountIsLocal(channel.GetType().Name);
+        }
+
         if (options.Value.OrderByChat)
         {
             await RunOrderedAsync(stoppingToken).ConfigureAwait(false);
@@ -284,4 +291,7 @@ internal static partial class UpdateProcessorServiceLog
 
     [LoggerMessage(EventId = 7, Level = LogLevel.Error, Message = "Update {UpdateId} failed {Attempts} times and no IDeadLetterSink is registered; it stays in the queue instead of being dropped")]
     internal static partial void DeadLetterSinkMissing(this ILogger logger, int updateId, int attempts);
+
+    [LoggerMessage(EventId = 8, Level = LogLevel.Warning, Message = "Channel {Channel} does not count deliveries, so MaxUpdateAttempts is per process and resets on restart")]
+    internal static partial void AttemptCountIsLocal(this ILogger logger, string channel);
 }

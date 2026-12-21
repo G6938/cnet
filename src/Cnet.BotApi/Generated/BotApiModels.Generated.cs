@@ -297,7 +297,7 @@ public sealed class BotCommandScopeChat
 {
     public string? Type { get; set; }
 
-    public string? ChatId { get; set; }
+    public BotChatId? ChatId { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
 }
@@ -307,7 +307,7 @@ public sealed class BotCommandScopeChatAdministrators
 {
     public string? Type { get; set; }
 
-    public string? ChatId { get; set; }
+    public BotChatId? ChatId { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
 }
@@ -317,7 +317,7 @@ public sealed class BotCommandScopeChatMember
 {
     public string? Type { get; set; }
 
-    public string? ChatId { get; set; }
+    public BotChatId? ChatId { get; set; }
 
     public long? UserId { get; set; }
 

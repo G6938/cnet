@@ -84,7 +84,9 @@ so a field added by a future Bot API still survives a round trip. A field the re
 Four generated fields stay `JsonElement`, and `OnlyDocumentedUnionsStayJsonElement` pins exactly those
 four: the `cells` of a rich-message table (`BotInputRichBlockTable`, `BotRichBlockTable`) and the
 `media`/`photos` of a rich-message or profile-audio payload, where the reference allows several shapes
-in one field. Everything else is typed.
+in one field. Everything else is typed, including `chat_id` — the documented `Integer or String` union
+is `BotChatId`, which serialises as a number or as a `@username` string — and `InputFile`, which is the
+reference string the multipart overloads replace with the file part.
 
 A parameter the reference marks required is required in C# — no default value, non-nullable — so a
 missing argument is a build error instead of a 400 from Telegram (`EveryRequiredParameterIsRequiredInTheEngine`
@@ -179,7 +181,9 @@ so a field added by a future Bot API still survives a round trip. A field the re
 Four generated fields stay `JsonElement`, and `OnlyDocumentedUnionsStayJsonElement` pins exactly those
 four: the `cells` of a rich-message table (`BotInputRichBlockTable`, `BotRichBlockTable`) and the
 `media`/`photos` of a rich-message or profile-audio payload, where the reference allows several shapes
-in one field. Everything else is typed.
+in one field. Everything else is typed, including `chat_id` — the documented `Integer or String` union
+is `BotChatId`, which serialises as a number or as a `@username` string — and `InputFile`, which is the
+reference string the multipart overloads replace with the file part.
 
 A parameter the reference marks required is required in C# — no default value, non-nullable — so a
 missing argument is a build error instead of a 400 from Telegram (`EveryRequiredParameterIsRequiredInTheEngine`

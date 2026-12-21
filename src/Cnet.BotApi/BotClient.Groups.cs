@@ -11,7 +11,7 @@ public sealed partial class BotClient
 {
     /// <summary>Bot API returns the edited message, so this does too; <c>null</c> markup clears the keyboard.</summary>
     public Task<BotMessage> EditMessageReplyMarkupAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         BotReplyMarkup? replyMarkup,
         CancellationToken cancellationToken = default)
@@ -23,7 +23,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage[]> SendMediaGroupAsync(
-        long chatId,
+        BotChatId chatId,
         IReadOnlyList<BotInputMedia> media,
         bool? disableNotification = null,
         int? messageThreadId = null,
@@ -69,12 +69,12 @@ public sealed record BotInputMedia(string Type, string Media, string? Caption = 
         => new("audio", media, caption, parseMode);
 }
 
-internal sealed record EditMessageReplyMarkupRequest(long ChatId, int MessageId)
+internal sealed record EditMessageReplyMarkupRequest(BotChatId ChatId, int MessageId)
 {
     public BotReplyMarkup? ReplyMarkup { get; init; }
 }
 
-internal sealed record SendMediaGroupRequest(long ChatId, BotInputMedia[] Media)
+internal sealed record SendMediaGroupRequest(BotChatId ChatId, BotInputMedia[] Media)
 {
     public bool? DisableNotification { get; init; }
 

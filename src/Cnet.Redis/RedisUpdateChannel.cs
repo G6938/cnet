@@ -89,6 +89,9 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
         return null;
     }
 
+    /// <summary>Deliveries are counted in Redis beside the stream, so the cap is shared and durable.</summary>
+    public bool ReportsAttempts => true;
+
     public void Complete()
     {
     }

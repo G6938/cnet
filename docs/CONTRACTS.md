@@ -89,10 +89,13 @@ app that calls through the raw path and compiling for Native AOT reports:
 
 | Call site | Warning |
 |---|---|
-| `TelegramBotAdapter.ForwardRawAsync` | IL2026, IL3050 (`JsonSerializer.SerializeToElement(object, Type, …)`) |
+| `TelegramBotAdapter.SendRequestCoreAsync` | IL2026, IL3050 (reaches the annotated raw path) |
 | `TelegramBotAdapter.DeserializeResult<T>` | IL2026, IL3050 (`JsonSerializer.Deserialize<T>(string, …)`) |
-| `TelegramBotAdapter.CarriesUpload` | IL2075 (`Type.GetProperties` on an unannotated `object`) |
 | `TelegramModelMapper.DeserializeTelegram<T>` | IL2026, IL3050 |
+
+The raw path now carries `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` with the reason
+inline, so the warning names the method instead of surfacing as a run-time failure: a caller compiling
+for AOT sees which call gives that up.
 
 A program that only constructs the adapter and calls mapped methods publishes clean, because those
 symbols are never reached. `Cnet.BotApi` on its own publishes clean and runs: no IL warnings, a 2.8 MB
@@ -109,8 +112,11 @@ Telegram.Bot models it maps. What happens to the rest is a policy, not an accide
 | Kind | Engine parse | Adapter, polling |
 |---|---|---|
 | `message`, `edited_message`, `callback_query` | typed | mapped |
-| `channel_post`, `edited_channel_post` | extension data | mapped |
-| every other documented kind (`inline_query`, `message_reaction`, `my_chat_member`, `chat_member`, `chat_join_request`, `poll`, `shipping_query`, …) | extension data | **skipped** |
+| the other 26 documented kinds (`channel_post`, `inline_query`, `chosen_inline_result`, `message_reaction`, `message_reaction_count`, `poll`, `poll_answer`, `my_chat_member`, `chat_member`, `chat_join_request`, `chat_boost`, `removed_chat_boost`, `shipping_query`, `pre_checkout_query`, `purchased_paid_media`, the business-account kinds, `guest_message`, `widget_query`, `shared_widget_query`, `managed_bot`, `subscription`, `stopped_message_generation`) | extension data | mapped from the raw JSON |
+| a kind this Bot API version does not document | extension data | **skipped** (sink) or refused |
+
+`EveryDocumentedUpdateKindIsMapped` reads the snapshot and fails if a documented kind is missing from
+`TelegramModelMapper.MappedKinds`, so "mapped" cannot fall behind the reference.
 
 `TelegramBotAdapter.UnmappedUpdates` picks the behaviour:
 
@@ -148,14 +154,14 @@ therefore differ today, and that difference is deliberate and tested
   `message_effect_id`, `protect_content`, `allow_paid_broadcast`, `rich_message` and the topic /
   ephemeral / suggested-post parameters throw with the field name, because a request that silently
   loses a field is worse than a request that fails.
-- Stream uploads work for a single file (`InputFile.FromStream(stream, fileName)`): the stream must be
-  seekable, because a retried request re-reads it, and it is left open for the caller. The engine has a
-  stream overload for seven methods — `sendPhoto`, `sendDocument`, `sendSticker`, `sendVideo`,
-  `sendAudio`, `sendVoice`, `sendAnimation` — and those are the ones the adapter maps. Six
-  file-taking methods are **not** streamed: `sendVideoNote`, `sendLivePhoto`, `setChatPhoto`,
-  `setStickerSetThumbnail`, `uploadStickerFile` and the `certificate` of `setWebhook`; a call carrying
-  a local file for one of them is refused by the raw path with the method named, never sent without
-  its bytes. `sendMediaGroup` carries `file_id`/URL media only.
+- Stream uploads work for every file-taking method: `sendPhoto`, `sendDocument`, `sendSticker`,
+  `sendVideo`, `sendAudio`, `sendVoice`, `sendAnimation`, `sendVideoNote`, `sendLivePhoto` (both files
+  in one request), `setChatPhoto`, `setStickerSetThumbnail`, `uploadStickerFile` and the `certificate`
+  of `setWebhook`. The stream must be seekable, because a retried request re-reads it, and it is left
+  open for the caller.
+- `sendMediaGroup` accepts real files through `SendMediaGroupAsync(chatId, BotMediaUpload[])`: each
+  item travels as an `attach://file<n>` part in the same request, which is the only shape Telegram
+  accepts for several files at once.
 - `answerCallbackQuery` forwards the callback id only; `text`, `show_alert` and the other fields are
   not carried yet.
 - `restrictChatMember` is not compared byte-for-byte with Telegram.Bot: Telegram.Bot omits a permission
@@ -166,8 +172,9 @@ therefore differ today, and that difference is deliberate and tested
   `RetryExecutor` entirely.
 - Mapping through Telegram.Bot's model cannot recover fields that Telegram.Bot itself dropped; only
   the engine's own parse path preserves extension data.
-- Numeric chat ids only: `@username` targets need a `getChat` resolution step that does not exist, so
-  `RequireChatId` throws for one instead of sending a request that would fail.
+- Chat ids are the documented `Integer or String` union: `BotChatId` carries either a numeric id or a
+  `@username`, the wire form follows the type, and the adapter forwards Telegram.Bot's own `ChatId`
+  unchanged in both forms.
 - `BotId` is learned from the first `getMe` the adapter makes and is `0` before that — a token does not
   carry the id. `TestApi` and the runtime's start-up call both populate it.
 - `Timeout` is enforced as a deadline on **polling**: a `getUpdates` is cancelled once `Timeout` plus

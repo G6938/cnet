@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Cnet.BotApi;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
+using Telegram.Bot.Types.Payments;
 using Telegram.Bot;
 using Telegram.Bot.Types.ReplyMarkups;
 
@@ -148,6 +150,45 @@ public static class TelegramModelMapper
     /// The documented kind this update carries that the mapper does not build, or <c>null</c> when it
     /// builds every part. A skipped kind can then be recorded with the name Telegram used.
     /// </summary>
+    /// <summary>
+    /// Every documented update kind, each with the Telegram.Bot property it fills. One table drives
+    /// both the conversion and the "can this adapter build it" answer, so the two cannot drift.
+    /// </summary>
+    public static IReadOnlyCollection<string> MappedKinds => Mapped.Keys;
+
+    private static readonly Dictionary<string, Action<Update, JsonElement, string>> Mapped = new(StringComparer.Ordinal)
+    {
+        ["message"] = (u, _, _) => { },
+        ["edited_message"] = (u, _, _) => { },
+        ["callback_query"] = (u, _, _) => { },
+        ["channel_post"] = (u, v, k) => u.ChannelPost = DeserializeTelegram<Message>(v, k),
+        ["edited_channel_post"] = (u, v, k) => u.EditedChannelPost = DeserializeTelegram<Message>(v, k),
+        ["business_connection"] = (u, v, k) => u.BusinessConnection = DeserializeTelegram<BusinessConnection>(v, k),
+        ["business_message"] = (u, v, k) => u.BusinessMessage = DeserializeTelegram<Message>(v, k),
+        ["edited_business_message"] = (u, v, k) => u.EditedBusinessMessage = DeserializeTelegram<Message>(v, k),
+        ["deleted_business_messages"] = (u, v, k) => u.DeletedBusinessMessages = DeserializeTelegram<BusinessMessagesDeleted>(v, k),
+        ["guest_message"] = (u, v, k) => u.GuestMessage = DeserializeTelegram<Message>(v, k),
+        ["message_reaction"] = (u, v, k) => u.MessageReaction = DeserializeTelegram<MessageReactionUpdated>(v, k),
+        ["message_reaction_count"] = (u, v, k) => u.MessageReactionCount = DeserializeTelegram<MessageReactionCountUpdated>(v, k),
+        ["inline_query"] = (u, v, k) => u.InlineQuery = DeserializeTelegram<InlineQuery>(v, k),
+        ["chosen_inline_result"] = (u, v, k) => u.ChosenInlineResult = DeserializeTelegram<ChosenInlineResult>(v, k),
+        ["widget_query"] = (u, v, k) => u.WidgetQuery = DeserializeTelegram<WidgetQuery>(v, k),
+        ["shared_widget_query"] = (u, v, k) => u.SharedWidgetQuery = DeserializeTelegram<SharedWidgetQuery>(v, k),
+        ["shipping_query"] = (u, v, k) => u.ShippingQuery = DeserializeTelegram<ShippingQuery>(v, k),
+        ["pre_checkout_query"] = (u, v, k) => u.PreCheckoutQuery = DeserializeTelegram<PreCheckoutQuery>(v, k),
+        ["purchased_paid_media"] = (u, v, k) => u.PurchasedPaidMedia = DeserializeTelegram<PaidMediaPurchased>(v, k),
+        ["poll"] = (u, v, k) => u.Poll = DeserializeTelegram<Poll>(v, k),
+        ["poll_answer"] = (u, v, k) => u.PollAnswer = DeserializeTelegram<PollAnswer>(v, k),
+        ["my_chat_member"] = (u, v, k) => u.MyChatMember = DeserializeTelegram<ChatMemberUpdated>(v, k),
+        ["chat_member"] = (u, v, k) => u.ChatMember = DeserializeTelegram<ChatMemberUpdated>(v, k),
+        ["chat_join_request"] = (u, v, k) => u.ChatJoinRequest = DeserializeTelegram<ChatJoinRequest>(v, k),
+        ["chat_boost"] = (u, v, k) => u.ChatBoost = DeserializeTelegram<ChatBoostUpdated>(v, k),
+        ["removed_chat_boost"] = (u, v, k) => u.RemovedChatBoost = DeserializeTelegram<ChatBoostRemoved>(v, k),
+        ["managed_bot"] = (u, v, k) => u.ManagedBot = DeserializeTelegram<ManagedBotUpdated>(v, k),
+        ["subscription"] = (u, v, k) => u.Subscription = DeserializeTelegram<Telegram.Bot.Types.BotSubscriptionUpdated>(v, k),
+        ["stopped_message_generation"] = (u, v, k) => u.StoppedMessageGeneration = DeserializeTelegram<MessageGenerationStopped>(v, k),
+    };
+
     public static string? UnmappedKind(this BotUpdate update)
     {
         ArgumentNullException.ThrowIfNull(update);
@@ -159,7 +200,7 @@ public static class TelegramModelMapper
 
         foreach (var kind in extra.Keys)
         {
-            if (kind is not ("channel_post" or "edited_channel_post"))
+            if (!Mapped.ContainsKey(kind))
             {
                 return kind;
             }
@@ -194,15 +235,7 @@ public static class TelegramModelMapper
 
         foreach (var (kind, value) in extra)
         {
-            switch (kind)
-            {
-                case "channel_post":
-                    result.ChannelPost = DeserializeTelegram<Message>(value, kind);
-                    break;
-                case "edited_channel_post":
-                    result.EditedChannelPost = DeserializeTelegram<Message>(value, kind);
-                    break;
-            }
+            Mapped[kind](result, value, kind);
         }
 
         return result;

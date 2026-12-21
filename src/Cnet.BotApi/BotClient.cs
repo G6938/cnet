@@ -43,10 +43,10 @@ public sealed partial class BotClient
     public Task<BotUser> GetMeAsync(CancellationToken cancellationToken = default)
         => SendAsync("getMe", new EmptyRequest(), BotJsonContext.Default.EmptyRequest, BotJsonContext.Default.ApiResponseBotUser, cancellationToken);
 
-    public Task<BotMessage> SendMessageAsync(long chatId, string text, CancellationToken cancellationToken = default)
+    public Task<BotMessage> SendMessageAsync(BotChatId chatId, string text, CancellationToken cancellationToken = default)
         => SendMessageAsync(chatId, text, null, cancellationToken);
 
-    public Task<BotMessage> SendMessageAsync(long chatId, string text, SendMessageOptions? options, CancellationToken cancellationToken = default)
+    public Task<BotMessage> SendMessageAsync(BotChatId chatId, string text, SendMessageOptions? options, CancellationToken cancellationToken = default)
         => SendAsync(
             "sendMessage",
             new SendMessageRequest(chatId, text)
@@ -267,7 +267,7 @@ public sealed class BotUpdate
 
 public sealed record BotCallbackQuery(string Id, BotUser From, string ChatInstance, string? Data = null, BotMessage? Message = null);
 internal sealed record EmptyRequest;
-internal sealed record SendMessageRequest(long ChatId, string Text)
+internal sealed record SendMessageRequest(BotChatId ChatId, string Text)
 {
     public string? ParseMode { get; init; }
 

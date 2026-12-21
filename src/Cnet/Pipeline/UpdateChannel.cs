@@ -37,6 +37,13 @@ public interface IUpdateChannel
     ValueTask<UpdateLease?> DequeueAsync(CancellationToken cancellationToken);
 
     void Complete();
+
+    /// <summary>
+    /// True when this channel fills <see cref="UpdateLease.Attempts"/> itself, so the attempt cap holds
+    /// across restarts and replicas. A channel that returns <c>false</c> still has a cap — the
+    /// processor counts in its own memory — but that count is per process.
+    /// </summary>
+    bool ReportsAttempts => false;
 }
 
 public interface IUpdateSource

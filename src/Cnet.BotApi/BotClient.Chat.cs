@@ -9,8 +9,8 @@ namespace Cnet.BotApi;
 public sealed partial class BotClient
 {
     public Task<BotMessage> ForwardMessageAsync(
-        long chatId,
-        long fromChatId,
+        BotChatId chatId,
+        BotChatId fromChatId,
         int messageId,
         bool? disableNotification = null,
         CancellationToken cancellationToken = default)
@@ -22,8 +22,8 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessageId[]> ForwardMessagesAsync(
-        long chatId,
-        long fromChatId,
+        BotChatId chatId,
+        BotChatId fromChatId,
         IReadOnlyList<int> messageIds,
         bool? disableNotification = null,
         CancellationToken cancellationToken = default)
@@ -38,8 +38,8 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessageId[]> CopyMessagesAsync(
-        long chatId,
-        long fromChatId,
+        BotChatId chatId,
+        BotChatId fromChatId,
         IReadOnlyList<int> messageIds,
         bool? disableNotification = null,
         bool? removeCaption = null,
@@ -59,7 +59,7 @@ public sealed partial class BotClient
     }
 
     public Task<bool> PinChatMessageAsync(
-        long chatId,
+        BotChatId chatId,
         int messageId,
         bool? disableNotification = null,
         CancellationToken cancellationToken = default)
@@ -71,7 +71,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<bool> UnpinChatMessageAsync(
-        long chatId,
+        BotChatId chatId,
         int? messageId = null,
         CancellationToken cancellationToken = default)
         => SendAsync(
@@ -82,7 +82,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendLocationAsync(
-        long chatId,
+        BotChatId chatId,
         double latitude,
         double longitude,
         SendMessageOptions? options = null,
@@ -101,7 +101,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendContactAsync(
-        long chatId,
+        BotChatId chatId,
         string phoneNumber,
         string firstName,
         string? lastName = null,
@@ -137,21 +137,21 @@ public sealed partial class BotClient
     }
 }
 
-internal sealed record ForwardMessageRequest(long ChatId, long FromChatId, int MessageId)
+internal sealed record ForwardMessageRequest(BotChatId ChatId, BotChatId FromChatId, int MessageId)
 {
     public int? MessageThreadId { get; init; }
 
     public bool? DisableNotification { get; init; }
 }
 
-internal sealed record ForwardMessagesRequest(long ChatId, long FromChatId, int[] MessageIds)
+internal sealed record ForwardMessagesRequest(BotChatId ChatId, BotChatId FromChatId, int[] MessageIds)
 {
     public int? MessageThreadId { get; init; }
 
     public bool? DisableNotification { get; init; }
 }
 
-internal sealed record CopyMessagesRequest(long ChatId, long FromChatId, int[] MessageIds)
+internal sealed record CopyMessagesRequest(BotChatId ChatId, BotChatId FromChatId, int[] MessageIds)
 {
     public int? MessageThreadId { get; init; }
 
@@ -160,17 +160,17 @@ internal sealed record CopyMessagesRequest(long ChatId, long FromChatId, int[] M
     public bool? RemoveCaption { get; init; }
 }
 
-internal sealed record PinChatMessageRequest(long ChatId, int MessageId)
+internal sealed record PinChatMessageRequest(BotChatId ChatId, int MessageId)
 {
     public bool? DisableNotification { get; init; }
 }
 
-internal sealed record UnpinChatMessageRequest(long ChatId)
+internal sealed record UnpinChatMessageRequest(BotChatId ChatId)
 {
     public int? MessageId { get; init; }
 }
 
-internal sealed record SendLocationRequest(long ChatId, double Latitude, double Longitude)
+internal sealed record SendLocationRequest(BotChatId ChatId, double Latitude, double Longitude)
 {
     public double? HorizontalAccuracy { get; init; }
 
@@ -185,7 +185,7 @@ internal sealed record SendLocationRequest(long ChatId, double Latitude, double 
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record SendContactRequest(long ChatId, string PhoneNumber, string FirstName)
+internal sealed record SendContactRequest(BotChatId ChatId, string PhoneNumber, string FirstName)
 {
     public string? LastName { get; init; }
 

@@ -67,9 +67,14 @@ def result_type(bot_type: str, names: set[str]) -> str:
 
 
 def handwritten_methods() -> set[str]:
+    """Methods a person wrote by hand. A stream overload is not one of them: it adds a multipart
+    shape beside the generated reference-form method, so treating it as handwritten would delete the
+    generated method the rest of the API calls."""
     found = set()
     for source in SOURCES:
-        for match in re.finditer(r"public (?:async )?Task<[^\n]*?> (\w+)Async\(", source.read_text(encoding="utf-8")):
+        for match in re.finditer(r"public (?:async )?Task<[^\n]*?> (\w+)Async\(([^)]*)\)", source.read_text(encoding="utf-8")):
+            if re.search(r"\bStream\b", match.group(2)):
+                continue
             name = match.group(1)
             found.add(name[0].lower() + name[1:])
     return found

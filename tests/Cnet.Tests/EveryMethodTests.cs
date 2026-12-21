@@ -97,6 +97,13 @@ public sealed class EveryMethodTests
                 continue;
             }
 
+            // A method with a stream overload has two shapes; the fixture describes the reference
+            // one, where the file is a name Telegram already holds.
+            if (method.GetParameters().Any(parameter => parameter.ParameterType == typeof(Stream)))
+            {
+                continue;
+            }
+
             var name = method.Name[..^"Async".Length];
             var botApiName = char.ToLowerInvariant(name[0]) + name[1..];
             calls.TryAdd(botApiName, method);

@@ -99,7 +99,12 @@ public sealed class TelegramBotAdapter(
                     ToEditOptions(edit),
                     cancellationToken)
                 .ConfigureAwait(false)).ToTelegram(),
-            SendPhotoRequest photo => (await SendPhotoAsync(photo, cancellationToken).ConfigureAwait(false)).ToTelegram(),
+            SendVideoNoteRequest note => (await SendVideoNoteAsync(note, cancellationToken).ConfigureAwait(false)).ToTelegram(),
+            SendLivePhotoRequest live => (await SendLivePhotoAsync(live, cancellationToken).ConfigureAwait(false)).ToTelegram(),
+            SetChatPhotoRequest chatPhoto => await SetChatPhotoAsync(chatPhoto, cancellationToken).ConfigureAwait(false),
+            SetStickerSetThumbnailRequest thumbnail => await SetStickerSetThumbnailAsync(thumbnail, cancellationToken).ConfigureAwait(false),
+            UploadStickerFileRequest stickerFile => ToTelegramFile(await UploadStickerFileAsync(stickerFile, cancellationToken).ConfigureAwait(false)),
+                        SendPhotoRequest photo => (await SendPhotoAsync(photo, cancellationToken).ConfigureAwait(false)).ToTelegram(),
             SendDocumentRequest document => (await SendDocumentAsync(document, cancellationToken).ConfigureAwait(false)).ToTelegram(),
             SendStickerRequest sticker => (await SendStickerAsync(sticker, cancellationToken).ConfigureAwait(false)).ToTelegram(),
             CopyMessageRequest copy => new MessageId
@@ -429,9 +434,17 @@ public sealed class TelegramBotAdapter(
         return [.. mapped];
     }
 
-    private static long RequireChatId(ChatId? chatId)
-        => chatId?.Identifier ?? throw new NotSupportedException(
-            "The cnet adapter needs a numeric chat id; usernames are not resolved yet.");
+    /// <summary>
+    /// Telegram's own <c>ChatId</c> already distinguishes an id from a <c>@username</c>, and the engine
+    /// documents the same union, so both forms cross the adapter unchanged.
+    /// </summary>
+    private static BotChatId RequireChatId(ChatId? chatId) => chatId switch
+    {
+        null => throw new NotSupportedException("A chat id is required; this request carried none."),
+        { Identifier: { } id } => new BotChatId(id),
+        { Username: { } username } => new BotChatId(username),
+        _ => throw new NotSupportedException("The chat id carried neither an id nor a username."),
+    };
 
     private static string ChatActionName(ChatAction action)
     {
@@ -641,14 +654,107 @@ public sealed class TelegramBotAdapter(
             MemberLimit = link.MemberLimit,
         };
 
+    private async Task<BotMessage> SendVideoNoteAsync(SendVideoNoteRequest note, CancellationToken cancellationToken)
+    {
+        var chatId = RequireChatId(note.ChatId);
+        var options = ToSendOptions(null, note.ReplyMarkup, note.ReplyParameters, note.DisableNotification, note.MessageThreadId);
+
+        return note.VideoNote switch
+        {
+            InputFileStream stream => await _client
+                .SendVideoNoteAsync(chatId, stream.Content, RequireFileName(stream), note.Duration, note.Length, options, cancellationToken)
+                .ConfigureAwait(false),
+            InputFileId id => await _client
+                .SendVideoNoteAsync(video_note: id.Id, chat_id: chatId, duration: note.Duration, length: note.Length, reply_markup: options.ReplyMarkup, reply_parameters: options.ReplyParameters, disable_notification: options.DisableNotification, message_thread_id: options.MessageThreadId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false),
+            InputFileUrl url => await _client
+                .SendVideoNoteAsync(video_note: url.Url.ToString(), chat_id: chatId, duration: note.Duration, length: note.Length, reply_markup: options.ReplyMarkup, reply_parameters: options.ReplyParameters, disable_notification: options.DisableNotification, message_thread_id: options.MessageThreadId, cancellationToken: cancellationToken)
+                .ConfigureAwait(false),
+            _ => throw UnsupportedFile(note.VideoNote, "sendVideoNote"),
+        };
+    }
+
+    private async Task<BotMessage> SendLivePhotoAsync(SendLivePhotoRequest live, CancellationToken cancellationToken)
+    {
+        if (live.LivePhoto is not InputFileStream animation || live.Photo is not InputFileStream still)
+        {
+            throw new NotSupportedException(
+                "'sendLivePhoto' needs both files as streams: the engine uploads them together, and a reference form is not modelled.");
+        }
+
+        return await _client
+            .SendLivePhotoAsync(
+                RequireChatId(live.ChatId),
+                animation.Content,
+                RequireFileName(animation),
+                still.Content,
+                RequireFileName(still),
+                live.Caption,
+                ToSendOptions(live.ParseMode, live.ReplyMarkup, live.ReplyParameters, live.DisableNotification, live.MessageThreadId),
+                cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private async Task<bool> SetChatPhotoAsync(SetChatPhotoRequest request, CancellationToken cancellationToken)
+    {
+        var photo = request.Photo as InputFile ?? throw UnsupportedFile(request.Photo, "setChatPhoto");
+        var chatId = RequireChatId(request.ChatId);
+
+        return photo switch
+        {
+            InputFileStream stream => await _client.SetChatPhotoAsync(chatId, stream.Content, RequireFileName(stream), cancellationToken).ConfigureAwait(false),
+            InputFileId id => await _client.SetChatPhotoAsync(chatId, id.Id, cancellationToken).ConfigureAwait(false),
+            InputFileUrl url => await _client.SetChatPhotoAsync(chatId, url.Url.ToString(), cancellationToken).ConfigureAwait(false),
+            _ => throw UnsupportedFile(photo, "setChatPhoto"),
+        };
+    }
+
+    private async Task<bool> SetStickerSetThumbnailAsync(SetStickerSetThumbnailRequest request, CancellationToken cancellationToken)
+    {
+        var format = StickerFormatName(request.Format);
+        if (request.Thumbnail is null)
+        {
+            return await _client
+                .SetStickerSetThumbnailAsync(name: request.Name, user_id: request.UserId, format: format, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return request.Thumbnail switch
+        {
+            InputFileStream stream => await _client.SetStickerSetThumbnailAsync(request.Name, request.UserId, stream.Content, RequireFileName(stream), format, cancellationToken).ConfigureAwait(false),
+            InputFileId id => await _client.SetStickerSetThumbnailAsync(name: request.Name, user_id: request.UserId, format: format, thumbnail: id.Id, cancellationToken: cancellationToken).ConfigureAwait(false),
+            InputFileUrl url => await _client.SetStickerSetThumbnailAsync(name: request.Name, user_id: request.UserId, format: format, thumbnail: url.Url.ToString(), cancellationToken: cancellationToken).ConfigureAwait(false),
+            _ => throw UnsupportedFile(request.Thumbnail, "setStickerSetThumbnail"),
+        };
+    }
+
+    private async Task<BotFile> UploadStickerFileAsync(UploadStickerFileRequest request, CancellationToken cancellationToken)
+    {
+        var format = StickerFormatName(request.StickerFormat);
+
+        return request.Sticker switch
+        {
+            InputFileStream stream => await _client.UploadStickerFileAsync(request.UserId, stream.Content, RequireFileName(stream), format, cancellationToken).ConfigureAwait(false),
+            _ => throw new NotSupportedException("'uploadStickerFile' uploads bytes; a reference would tell Telegram to fetch a file it does not have."),
+        };
+    }
+
+    private static string StickerFormatName(StickerFormat format) => format switch
+    {
+        StickerFormat.Static => "static",
+        StickerFormat.Animated => "animated",
+        StickerFormat.Video => "video",
+        _ => throw new NotSupportedException($"Sticker format '{format}' has no documented name."),
+    };
+
     private static async Task<BotMessage> SendMediaAsync(
         string method,
-        long chatId,
+        BotChatId chatId,
         InputFile? file,
         string? caption,
         SendMessageOptions options,
-        Func<long, string, string?, SendMessageOptions, CancellationToken, Task<BotMessage>> sendReference,
-        Func<long, Stream, string, string?, SendMessageOptions, CancellationToken, Task<BotMessage>> sendStream,
+        Func<BotChatId, string, string?, SendMessageOptions, CancellationToken, Task<BotMessage>> sendReference,
+        Func<BotChatId, Stream, string, string?, SendMessageOptions, CancellationToken, Task<BotMessage>> sendStream,
         CancellationToken cancellationToken)
     {
         return file switch
@@ -684,6 +790,8 @@ public sealed class TelegramBotAdapter(
     /// hand-written mapping per method — but a request that carries an upload cannot be serialised,
     /// so it is refused rather than sent without the file.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode(RawPathReason)]
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode(RawPathReason)]
     private async Task<TResponse> ForwardRawAsync<TResponse>(IRequest request, CancellationToken cancellationToken)
     {
         if (CarriesUpload(request, depth: 0))
@@ -713,6 +821,13 @@ public sealed class TelegramBotAdapter(
     /// the explicit mappings above. Walking the object graph is the only reliable test: a serialised
     /// upload looks like an ordinary string.
     /// </summary>
+    private const string RawPathReason =
+        "The adapter forwards a request whose type Telegram.Bot knows only at run time, so it serialises " +
+        "and binds by reflection. Compiled for Native AOT it can fail; the engine (Cnet.BotApi) is the " +
+        "AOT-supported path.";
+
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode(RawPathReason)]
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode(RawPathReason)]
     private static bool CarriesUpload(object? value, int depth)
     {
         if (value is null || depth > 3)

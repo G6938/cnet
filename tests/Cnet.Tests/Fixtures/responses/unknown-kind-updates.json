@@ -1,0 +1,28 @@
+{
+  "ok": true,
+  "result": [
+    {
+      "update_id": 41,
+      "message": {
+        "message_id": 501,
+        "date": 1766310004,
+        "chat": { "id": 100000001, "type": "private", "first_name": "Ada" },
+        "from": { "id": 100, "is_bot": false, "first_name": "Ada" },
+        "text": "hello"
+      }
+    },
+    {
+      "update_id": 42,
+      "brand_new_update": {
+        "id": "x",
+        "note": "a kind this Bot API version does not document"
+      }
+    },
+    {
+      "update_id": 43,
+      "scheduled_gift": {
+        "id": "g"
+      }
+    }
+  ]
+}

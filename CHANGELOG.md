@@ -122,6 +122,22 @@ runtime on it, and the tests that hold both to the same bytes.
 - Native AOT re-verified with the full model set: zero trim/AOT warnings, 9.8 MB binary,
   `aot-ok gifts=0 poll=7 commands=0`.
 
+### Every documented shape, on both sides
+
+- All **29 documented update kinds** are mapped: `inline_query`, `message_reaction`, `my_chat_member`,
+  `poll`, `chat_boost`, the business-account kinds and the rest no longer arrive as an empty update or
+  a skipped one. A guard test fails if the reference grows a kind the adapter does not build.
+- `chat_id` is the documented `Integer or String` union: `BotChatId` sends a number for an id and a
+  string for `@channelusername`, in all 99 documented parameters and the four model fields.
+- Every file-taking method uploads bytes: `sendVideoNote`, `sendLivePhoto` (both files in one
+  request), `setChatPhoto`, `setStickerSetThumbnail`, `uploadStickerFile` and the `certificate` of
+  `setWebhook`, plus `SendMediaGroupAsync` for albums whose items are streams (`attach://file<n>`).
+  Nothing is refused for carrying a local file any more.
+- `InputFile` maps to a reference string in the models, so a record no longer pretends a file is an
+  empty object.
+- `IUpdateChannel.ReportsAttempts` says whether a channel counts deliveries itself; the processor warns
+  once at startup when the attempt cap can only be per process.
+
 ### Updates that cannot be mapped, and updates that keep failing
 
 - `TelegramBotAdapter.UnmappedUpdates` makes the polling path explicit: `Skip` logs the kind and
@@ -290,6 +306,22 @@ items under **Notes**.
 - **`schema/gen.py`** — renders a request record from the snapshot and verifies the handwritten ones
   (`--check-covered`: 8 of 8 match); parameters whose type has no agreed mapping are reported, not
   guessed.
+
+### Every documented shape, on both sides
+
+- All **29 documented update kinds** are mapped: `inline_query`, `message_reaction`, `my_chat_member`,
+  `poll`, `chat_boost`, the business-account kinds and the rest no longer arrive as an empty update or
+  a skipped one. A guard test fails if the reference grows a kind the adapter does not build.
+- `chat_id` is the documented `Integer or String` union: `BotChatId` sends a number for an id and a
+  string for `@channelusername`, in all 99 documented parameters and the four model fields.
+- Every file-taking method uploads bytes: `sendVideoNote`, `sendLivePhoto` (both files in one
+  request), `setChatPhoto`, `setStickerSetThumbnail`, `uploadStickerFile` and the `certificate` of
+  `setWebhook`, plus `SendMediaGroupAsync` for albums whose items are streams (`attach://file<n>`).
+  Nothing is refused for carrying a local file any more.
+- `InputFile` maps to a reference string in the models, so a record no longer pretends a file is an
+  empty object.
+- `IUpdateChannel.ReportsAttempts` says whether a channel counts deliveries itself; the processor warns
+  once at startup when the attempt cap can only be per process.
 
 ### Updates that cannot be mapped, and updates that keep failing
 

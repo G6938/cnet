@@ -36,7 +36,13 @@ public sealed partial class BotClient
 
 public sealed record BotWebhookInfo(string Url, bool HasCustomCertificate, int PendingUpdateCount,
     string? IpAddress, long? LastErrorDate, string? LastErrorMessage, int? MaxConnections, string[]? AllowedUpdates);
-internal sealed record SetWebhookRequest(string Url, string? SecretToken, bool? DropPendingUpdates, string[]? AllowedUpdates, int? MaxConnections);
+internal sealed record SetWebhookRequest(string Url, string? SecretToken, bool? DropPendingUpdates, string[]? AllowedUpdates, int? MaxConnections)
+{
+    /// <summary>Placeholder for the multipart part; the upload overload fills the bytes.</summary>
+    public string? Certificate { get; init; }
+
+    public string? IpAddress { get; init; }
+}
 internal sealed record DeleteWebhookRequest(bool? DropPendingUpdates);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

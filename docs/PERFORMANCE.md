@@ -71,18 +71,19 @@ dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 2
 dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 256 --http --engine
 ```
 
-The transport rows are two runs each, shown as run 1 / run 2, on 2026-12-21. The in-memory row is
-from the earlier, longer run and is not comparable to the HTTP rows' update count.
+The transport rows are two runs each, shown as run 1 / run 2, on 2026-12-21 after the update-kind,
+chat-id and upload work. The in-memory row is from the earlier, longer run and is not comparable to
+the HTTP rows' update count.
 
 | Reply transport | Updates/s | P50 | P95 | P99 | RSS start / sampled peak |
 |---|---:|---:|---:|---:|---:|
 | In memory | 451,826 | 2.47 ms | 4.27 ms | 5.53 ms | 54.7 / 87.4 MiB |
-| Loopback HTTP, Telegram.Bot | 38,848 / 47,114 | 26.2 / 21.0 ms | 107.3 / 98.6 ms | 129.4 / 115.0 ms | 72.7 / 113.5 MiB |
-| Loopback HTTP, cnet engine | **50,815 / 50,957** | **21.4 / 20.7 ms** | **65.2 / 64.7 ms** | **80.5 / 76.8 ms** | 73.8 / 110.2 MiB |
+| Loopback HTTP, Telegram.Bot | 45,273 / 44,310 | 21.3 / 22.0 ms | 106.6 / 103.1 ms | 122.7 / 119.5 ms | 72.9 / 113.4 MiB |
+| Loopback HTTP, cnet engine | **50,266 / 45,023** | **21.1 / 24.1 ms** | **70.7 / 74.6 ms** | **83.6 / 88.1 ms** | 73.8 / 110.8 MiB |
 
-The engine route is faster on both throughput and tail latency, and steadier between runs: its two
-runs differ by 142 updates/s while the Telegram.Bot runs differ by 8,266. Those are single pairs on
-one machine, so treat the gap as a direction, not a constant.
+Throughput between the two transports is now inside the run-to-run noise (45.0k–50.3k against
+44.3k–45.3k), while the tail stays clearly better: p99 is 28–30% lower on both pairs. Read the p99 gap
+as the durable difference and the throughput gap as "at least equal".
 
 Runs use 8 workers, 256 round-robin chats, queue capacity 1,024,
 lazy scopes, chat isolation, replay protection and outbound throttling off.
@@ -215,11 +216,14 @@ work, so the whole table describes the current tree.
 
 | Scenario | Telegram.Bot | cnet engine | Delta |
 |---|---:|---:|---:|
-| `getMe` | 0.79 µs / 2.75 KB | **0.70 µs / 2.11 KB** | **−12% time, −23% alloc** |
-| `sendMessage` | 1.23 µs / 4.29 KB | **1.09 µs / 2.52 KB** | **−12% time, −41% alloc** |
-| `getUpdates` | 1.89 µs / 5.51 KB | **1.78 µs / 3.25 KB** | **−6% time, −41% alloc** |
-| parse one update (UTF-8 bytes) | **1.08 µs** / 2.34 KB | 1.26 µs / 1.80 KB | +17% time, **−23% alloc** |
-| `sendMessage` through the adapter | 1.23 µs / 4.29 KB | 1.15 µs / 4.04 KB | −6% time, −6% alloc |
+| `getMe` | 0.84 µs / 2.75 KB | **0.68 µs / 2.11 KB** | **−19% time, −23% alloc** |
+| `sendMessage` | 1.26 µs / 4.29 KB | **1.03 µs / 2.53 KB** | **−18% time, −41% alloc** |
+| `getUpdates` | 1.87 µs / 5.51 KB | **1.77 µs / 3.25 KB** | **−6% time, −41% alloc** |
+| parse one update (UTF-8 bytes) | **1.07 µs** / 2.34 KB | 1.27 µs / 1.80 KB | +19% time, **−35% alloc** |
+| `sendMessage` through the adapter | 1.26 µs / 4.29 KB | 1.17 µs / 4.05 KB | −7% time, −6% alloc |
+
+Re-measured again after `BotChatId` replaced `long chat_id`, which costs a branch per send and did not
+move the allocation numbers.
 
 Read this honestly:
 

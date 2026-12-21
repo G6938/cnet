@@ -119,7 +119,7 @@ public partial class BotClient
 
     /// <summary>Use this method to approve a chat join request.</summary>
     public Task<bool> ApproveChatJoinRequestAsync(
-        long chat_id, long user_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long user_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<ApproveChatJoinRequestRequest, bool>(
             "approveChatJoinRequest",
             new ApproveChatJoinRequestRequest
@@ -144,7 +144,7 @@ public partial class BotClient
 
     /// <summary>Use this method to ban a channel chat in a supergroup or a channel.</summary>
     public Task<bool> BanChatSenderChatAsync(
-        long chat_id, long sender_chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long sender_chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<BanChatSenderChatRequest, bool>(
             "banChatSenderChat",
             new BanChatSenderChatRequest
@@ -167,7 +167,7 @@ public partial class BotClient
 
     /// <summary>Use this method to close an open topic in a forum supergroup chat.</summary>
     public Task<bool> CloseForumTopicAsync(
-        long chat_id, long message_thread_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_thread_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<CloseForumTopicRequest, bool>(
             "closeForumTopic",
             new CloseForumTopicRequest
@@ -179,7 +179,7 @@ public partial class BotClient
 
     /// <summary>Use this method to close an open 'General' topic in a forum supergroup chat.</summary>
     public Task<bool> CloseGeneralForumTopicAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<CloseGeneralForumTopicRequest, bool>(
             "closeGeneralForumTopic",
             new CloseGeneralForumTopicRequest
@@ -202,7 +202,7 @@ public partial class BotClient
 
     /// <summary>Use this method to create a subscription invite link for a channel chat.</summary>
     public Task<BotChatInviteLink> CreateChatSubscriptionInviteLinkAsync(
-        long chat_id, long subscription_period, long subscription_price, string? name = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long subscription_period, long subscription_price, string? name = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<CreateChatSubscriptionInviteLinkRequest, BotChatInviteLink>(
             "createChatSubscriptionInviteLink",
             new CreateChatSubscriptionInviteLinkRequest
@@ -216,7 +216,7 @@ public partial class BotClient
 
     /// <summary>Use this method to create a topic in a forum supergroup chat or a private chat with a user.</summary>
     public Task<BotForumTopic> CreateForumTopicAsync(
-        long chat_id, string name, long? icon_color = default, string? icon_custom_emoji_id = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string name, long? icon_color = default, string? icon_custom_emoji_id = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<CreateForumTopicRequest, BotForumTopic>(
             "createForumTopic",
             new CreateForumTopicRequest
@@ -278,7 +278,7 @@ public partial class BotClient
 
     /// <summary>Use this method to decline a chat join request.</summary>
     public Task<bool> DeclineChatJoinRequestAsync(
-        long chat_id, long user_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long user_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeclineChatJoinRequestRequest, bool>(
             "declineChatJoinRequest",
             new DeclineChatJoinRequestRequest
@@ -303,7 +303,7 @@ public partial class BotClient
 
     /// <summary>Use this method to remove up to 10000 recent reactions in a group or a supergroup chat added by a given user or chat.</summary>
     public Task<bool> DeleteAllMessageReactionsAsync(
-        long chat_id, long? user_id = default, long? actor_chat_id = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long? user_id = default, long? actor_chat_id = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteAllMessageReactionsRequest, bool>(
             "deleteAllMessageReactions",
             new DeleteAllMessageReactionsRequest
@@ -340,7 +340,7 @@ public partial class BotClient
 
     /// <summary>Use this method to delete a chat photo.</summary>
     public Task<bool> DeleteChatPhotoAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteChatPhotoRequest, bool>(
             "deleteChatPhoto",
             new DeleteChatPhotoRequest
@@ -351,7 +351,7 @@ public partial class BotClient
 
     /// <summary>Use this method to delete a group sticker set from a supergroup.</summary>
     public Task<bool> DeleteChatStickerSetAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteChatStickerSetRequest, bool>(
             "deleteChatStickerSet",
             new DeleteChatStickerSetRequest
@@ -362,7 +362,7 @@ public partial class BotClient
 
     /// <summary>Use this method to delete an ephemeral message.</summary>
     public Task<bool> DeleteEphemeralMessageAsync(
-        long chat_id, long receiver_user_id, long ephemeral_message_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long receiver_user_id, long ephemeral_message_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteEphemeralMessageRequest, bool>(
             "deleteEphemeralMessage",
             new DeleteEphemeralMessageRequest
@@ -375,7 +375,7 @@ public partial class BotClient
 
     /// <summary>Use this method to delete a forum topic along with all its messages in a forum supergroup chat or a private chat with a user.</summary>
     public Task<bool> DeleteForumTopicAsync(
-        long chat_id, long message_thread_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_thread_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteForumTopicRequest, bool>(
             "deleteForumTopic",
             new DeleteForumTopicRequest
@@ -387,7 +387,7 @@ public partial class BotClient
 
     /// <summary>Use this method to remove a reaction from a message in a group or a supergroup chat.</summary>
     public Task<bool> DeleteMessageReactionAsync(
-        long chat_id, long message_id, long? user_id = default, long? actor_chat_id = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_id, long? user_id = default, long? actor_chat_id = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteMessageReactionRequest, bool>(
             "deleteMessageReaction",
             new DeleteMessageReactionRequest
@@ -401,7 +401,7 @@ public partial class BotClient
 
     /// <summary>Use this method to delete multiple messages simultaneously.</summary>
     public Task<bool> DeleteMessagesAsync(
-        long chat_id, long[] message_ids, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long[] message_ids, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<DeleteMessagesRequest, bool>(
             "deleteMessages",
             new DeleteMessagesRequest
@@ -459,7 +459,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit a non-primary invite link created by the bot.</summary>
     public Task<BotChatInviteLink> EditChatInviteLinkAsync(
-        long chat_id, string invite_link, string? name = default, long? expire_date = default, long? member_limit = default, bool? creates_join_request = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string invite_link, string? name = default, long? expire_date = default, long? member_limit = default, bool? creates_join_request = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditChatInviteLinkRequest, BotChatInviteLink>(
             "editChatInviteLink",
             new EditChatInviteLinkRequest
@@ -475,7 +475,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit a subscription invite link created by the bot.</summary>
     public Task<BotChatInviteLink> EditChatSubscriptionInviteLinkAsync(
-        long chat_id, string invite_link, string? name = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string invite_link, string? name = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditChatSubscriptionInviteLinkRequest, BotChatInviteLink>(
             "editChatSubscriptionInviteLink",
             new EditChatSubscriptionInviteLinkRequest
@@ -488,7 +488,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit the caption of an ephemeral message.</summary>
     public Task<bool> EditEphemeralMessageCaptionAsync(
-        long chat_id, long receiver_user_id, long ephemeral_message_id, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long receiver_user_id, long ephemeral_message_id, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditEphemeralMessageCaptionRequest, bool>(
             "editEphemeralMessageCaption",
             new EditEphemeralMessageCaptionRequest
@@ -506,7 +506,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit the media of an ephemeral message.</summary>
     public Task<bool> EditEphemeralMessageMediaAsync(
-        long chat_id, long receiver_user_id, long ephemeral_message_id, BotInputMedia media, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long receiver_user_id, long ephemeral_message_id, BotInputMedia media, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditEphemeralMessageMediaRequest, bool>(
             "editEphemeralMessageMedia",
             new EditEphemeralMessageMediaRequest
@@ -521,7 +521,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit only the reply markup of an ephemeral message.</summary>
     public Task<bool> EditEphemeralMessageReplyMarkupAsync(
-        long chat_id, long receiver_user_id, long ephemeral_message_id, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long receiver_user_id, long ephemeral_message_id, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditEphemeralMessageReplyMarkupRequest, bool>(
             "editEphemeralMessageReplyMarkup",
             new EditEphemeralMessageReplyMarkupRequest
@@ -535,7 +535,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit an ephemeral text or rich message.</summary>
     public Task<bool> EditEphemeralMessageTextAsync(
-        long chat_id, long receiver_user_id, long ephemeral_message_id, string? text = default, string? parse_mode = default, BotMessageEntity[]? entities = default, BotInputRichMessage? rich_message = default, BotLinkPreviewOptions? link_preview_options = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long receiver_user_id, long ephemeral_message_id, string? text = default, string? parse_mode = default, BotMessageEntity[]? entities = default, BotInputRichMessage? rich_message = default, BotLinkPreviewOptions? link_preview_options = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditEphemeralMessageTextRequest, bool>(
             "editEphemeralMessageText",
             new EditEphemeralMessageTextRequest
@@ -554,7 +554,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit the name and icon of a topic in a forum supergroup chat or a private chat with a user.</summary>
     public Task<bool> EditForumTopicAsync(
-        long chat_id, long message_thread_id, string? name = default, string? icon_custom_emoji_id = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_thread_id, string? name = default, string? icon_custom_emoji_id = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditForumTopicRequest, bool>(
             "editForumTopic",
             new EditForumTopicRequest
@@ -568,7 +568,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit the name of the 'General' topic in a forum supergroup chat.</summary>
     public Task<bool> EditGeneralForumTopicAsync(
-        long chat_id, string name, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string name, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditGeneralForumTopicRequest, bool>(
             "editGeneralForumTopic",
             new EditGeneralForumTopicRequest
@@ -580,7 +580,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit a checklist on behalf of a connected business account.</summary>
     public Task<BotMessage> EditMessageChecklistAsync(
-        long chat_id, string business_connection_id, long message_id, BotInputChecklist checklist, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string business_connection_id, long message_id, BotInputChecklist checklist, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditMessageChecklistRequest, BotMessage>(
             "editMessageChecklist",
             new EditMessageChecklistRequest
@@ -595,7 +595,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit live location messages.</summary>
     public Task<BotMessage> EditMessageLiveLocationAsync(
-        double latitude, double longitude, long? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, long? live_period = default, double? horizontal_accuracy = default, long? heading = default, long? proximity_alert_radius = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        double latitude, double longitude, BotChatId? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, long? live_period = default, double? horizontal_accuracy = default, long? heading = default, long? proximity_alert_radius = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditMessageLiveLocationRequest, BotMessage>(
             "editMessageLiveLocation",
             new EditMessageLiveLocationRequest
@@ -616,7 +616,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit animation, audio, document, live photo, photo, or video messages, or to replace a text or a rich message with media.</summary>
     public Task<BotMessage> EditMessageMediaAsync(
-        BotInputMedia media, long? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotInputMedia media, BotChatId? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditMessageMediaRequest, BotMessage>(
             "editMessageMedia",
             new EditMessageMediaRequest
@@ -632,7 +632,7 @@ public partial class BotClient
 
     /// <summary>Use this method to edit data of a widget in a message sent by the bot or via the bot (for inline bots).</summary>
     public Task<bool> EditMessageWidgetDataAsync(
-        long? chat_id = default, long? message_id = default, string? inline_message_id = default, string? public_data = default, string? chat_data = default, CancellationToken cancellationToken = default)
+        BotChatId? chat_id = default, long? message_id = default, string? inline_message_id = default, string? public_data = default, string? chat_data = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<EditMessageWidgetDataRequest, bool>(
             "editMessageWidgetData",
             new EditMessageWidgetDataRequest
@@ -690,7 +690,7 @@ public partial class BotClient
 
     /// <summary>Use this method to generate a new primary invite link for a chat; any previously generated primary link is revoked.</summary>
     public Task<string> ExportChatInviteLinkAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<ExportChatInviteLinkRequest, string>(
             "exportChatInviteLink",
             new ExportChatInviteLinkRequest
@@ -755,7 +755,7 @@ public partial class BotClient
 
     /// <summary>Returns the gifts owned by a chat.</summary>
     public Task<BotOwnedGifts> GetChatGiftsAsync(
-        long chat_id, bool? exclude_unsaved = default, bool? exclude_saved = default, bool? exclude_unlimited = default, bool? exclude_limited_upgradable = default, bool? exclude_limited_non_upgradable = default, bool? exclude_from_blockchain = default, bool? exclude_unique = default, bool? sort_by_price = default, string? offset = default, long? limit = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, bool? exclude_unsaved = default, bool? exclude_saved = default, bool? exclude_unlimited = default, bool? exclude_limited_upgradable = default, bool? exclude_limited_non_upgradable = default, bool? exclude_from_blockchain = default, bool? exclude_unique = default, bool? sort_by_price = default, string? offset = default, long? limit = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<GetChatGiftsRequest, BotOwnedGifts>(
             "getChatGifts",
             new GetChatGiftsRequest
@@ -957,7 +957,7 @@ public partial class BotClient
 
     /// <summary>Use this method to get the list of boosts added to a chat by a user.</summary>
     public Task<BotUserChatBoosts> GetUserChatBoostsAsync(
-        long chat_id, long user_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long user_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<GetUserChatBoostsRequest, BotUserChatBoosts>(
             "getUserChatBoosts",
             new GetUserChatBoostsRequest
@@ -1042,7 +1042,7 @@ public partial class BotClient
 
     /// <summary>Use this method to hide the 'General' topic in a forum supergroup chat.</summary>
     public Task<bool> HideGeneralForumTopicAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<HideGeneralForumTopicRequest, bool>(
             "hideGeneralForumTopic",
             new HideGeneralForumTopicRequest
@@ -1120,7 +1120,7 @@ public partial class BotClient
 
     /// <summary>Removes verification from a chat that is currently verified on behalf of the organization represented by the bot.</summary>
     public Task<bool> RemoveChatVerificationAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<RemoveChatVerificationRequest, bool>(
             "removeChatVerification",
             new RemoveChatVerificationRequest
@@ -1153,7 +1153,7 @@ public partial class BotClient
 
     /// <summary>Use this method to reopen a closed topic in a forum supergroup chat.</summary>
     public Task<bool> ReopenForumTopicAsync(
-        long chat_id, long message_thread_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_thread_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<ReopenForumTopicRequest, bool>(
             "reopenForumTopic",
             new ReopenForumTopicRequest
@@ -1165,7 +1165,7 @@ public partial class BotClient
 
     /// <summary>Use this method to reopen a closed 'General' topic in a forum supergroup chat.</summary>
     public Task<bool> ReopenGeneralForumTopicAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<ReopenGeneralForumTopicRequest, bool>(
             "reopenGeneralForumTopic",
             new ReopenGeneralForumTopicRequest
@@ -1217,7 +1217,7 @@ public partial class BotClient
 
     /// <summary>Use this method to revoke an invite link created by the bot.</summary>
     public Task<BotChatInviteLink> RevokeChatInviteLinkAsync(
-        long chat_id, string invite_link, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string invite_link, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<RevokeChatInviteLinkRequest, BotChatInviteLink>(
             "revokeChatInviteLink",
             new RevokeChatInviteLinkRequest
@@ -1269,7 +1269,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send a checklist on behalf of a connected business account.</summary>
     public Task<BotMessage> SendChecklistAsync(
-        long chat_id, string business_connection_id, BotInputChecklist checklist, bool? disable_notification = default, bool? protect_content = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string business_connection_id, BotInputChecklist checklist, bool? disable_notification = default, bool? protect_content = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendChecklistRequest, BotMessage>(
             "sendChecklist",
             new SendChecklistRequest
@@ -1287,7 +1287,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send an animated emoji that will display a random value.</summary>
     public Task<BotMessage> SendDiceAsync(
-        long chat_id, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, string? emoji = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, string? emoji = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendDiceRequest, BotMessage>(
             "sendDice",
             new SendDiceRequest
@@ -1309,7 +1309,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send a game.</summary>
     public Task<BotMessage> SendGameAsync(
-        long chat_id, string game_short_name, string? business_connection_id = default, long? message_thread_id = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string game_short_name, string? business_connection_id = default, long? message_thread_id = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendGameRequest, BotMessage>(
             "sendGame",
             new SendGameRequest
@@ -1329,7 +1329,7 @@ public partial class BotClient
 
     /// <summary>Sends a gift to the given user or channel chat.</summary>
     public Task<bool> SendGiftAsync(
-        string gift_id, long? chat_id = default, long? user_id = default, bool? pay_for_upgrade = default, string? text = default, string? text_parse_mode = default, BotMessageEntity[]? text_entities = default, CancellationToken cancellationToken = default)
+        string gift_id, BotChatId? chat_id = default, long? user_id = default, bool? pay_for_upgrade = default, string? text = default, string? text_parse_mode = default, BotMessageEntity[]? text_entities = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendGiftRequest, bool>(
             "sendGift",
             new SendGiftRequest
@@ -1346,7 +1346,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send invoices.</summary>
     public Task<BotMessage> SendInvoiceAsync(
-        long chat_id, string title, string description, string payload, string currency, BotLabeledPrice[] prices, long? message_thread_id = default, long? direct_messages_topic_id = default, string? provider_token = default, long? max_tip_amount = default, long[]? suggested_tip_amounts = default, string? start_parameter = default, string? provider_data = default, string? photo_url = default, long? photo_size = default, long? photo_width = default, long? photo_height = default, bool? need_name = default, bool? need_phone_number = default, bool? need_email = default, bool? need_shipping_address = default, bool? send_phone_number_to_provider = default, bool? send_email_to_provider = default, bool? is_flexible = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string title, string description, string payload, string currency, BotLabeledPrice[] prices, long? message_thread_id = default, long? direct_messages_topic_id = default, string? provider_token = default, long? max_tip_amount = default, long[]? suggested_tip_amounts = default, string? start_parameter = default, string? provider_data = default, string? photo_url = default, long? photo_size = default, long? photo_width = default, long? photo_height = default, bool? need_name = default, bool? need_phone_number = default, bool? need_email = default, bool? need_shipping_address = default, bool? send_phone_number_to_provider = default, bool? send_email_to_provider = default, bool? is_flexible = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendInvoiceRequest, BotMessage>(
             "sendInvoice",
             new SendInvoiceRequest
@@ -1387,7 +1387,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send live photos.</summary>
     public Task<BotMessage> SendLivePhotoAsync(
-        string live_photo, string photo, long? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? has_spoiler = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        string live_photo, string photo, BotChatId? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? has_spoiler = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendLivePhotoRequest, BotMessage>(
             "sendLivePhoto",
             new SendLivePhotoRequest
@@ -1434,7 +1434,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send paid media.</summary>
     public Task<BotMessage> SendPaidMediaAsync(
-        long chat_id, long star_count, BotInputPaidMedia[] media, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, string? payload = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long star_count, BotInputPaidMedia[] media, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, string? payload = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendPaidMediaRequest, BotMessage>(
             "sendPaidMedia",
             new SendPaidMediaRequest
@@ -1461,7 +1461,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send a native poll.</summary>
     public Task<BotMessage> SendPollAsync(
-        long chat_id, string question, BotInputPollOption[] options, string? business_connection_id = default, long? message_thread_id = default, string? question_parse_mode = default, BotMessageEntity[]? question_entities = default, bool? is_anonymous = default, string? @type = default, bool? allows_multiple_answers = default, bool? allows_revoting = default, bool? shuffle_options = default, bool? allow_adding_options = default, bool? hide_results_until_closes = default, bool? members_only = default, string[]? country_codes = default, long[]? correct_option_ids = default, string? explanation = default, string? explanation_parse_mode = default, BotMessageEntity[]? explanation_entities = default, BotInputPollMedia? explanation_media = default, long? open_period = default, long? close_date = default, bool? is_closed = default, string? description = default, string? description_parse_mode = default, BotMessageEntity[]? description_entities = default, BotInputPollMedia? media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string question, BotInputPollOption[] options, string? business_connection_id = default, long? message_thread_id = default, string? question_parse_mode = default, BotMessageEntity[]? question_entities = default, bool? is_anonymous = default, string? @type = default, bool? allows_multiple_answers = default, bool? allows_revoting = default, bool? shuffle_options = default, bool? allow_adding_options = default, bool? hide_results_until_closes = default, bool? members_only = default, string[]? country_codes = default, long[]? correct_option_ids = default, string? explanation = default, string? explanation_parse_mode = default, BotMessageEntity[]? explanation_entities = default, BotInputPollMedia? explanation_media = default, long? open_period = default, long? close_date = default, bool? is_closed = default, string? description = default, string? description_parse_mode = default, BotMessageEntity[]? description_entities = default, BotInputPollMedia? media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendPollRequest, BotMessage>(
             "sendPoll",
             new SendPollRequest
@@ -1505,7 +1505,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send rich messages.</summary>
     public Task<BotMessage> SendRichMessageAsync(
-        BotInputRichMessage rich_message, long? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotInputRichMessage rich_message, BotChatId? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendRichMessageRequest, BotMessage>(
             "sendRichMessage",
             new SendRichMessageRequest
@@ -1544,7 +1544,7 @@ public partial class BotClient
 
     /// <summary>Use this method to resend a shared widget created by the bot.</summary>
     public Task<BotMessage> SendSharedWidgetAsync(
-        long chat_id, string widget_id, long? message_thread_id = default, string? chat_data = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string widget_id, long? message_thread_id = default, string? chat_data = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendSharedWidgetRequest, BotMessage>(
             "sendSharedWidget",
             new SendSharedWidgetRequest
@@ -1568,7 +1568,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send information about a venue.</summary>
     public Task<BotMessage> SendVenueAsync(
-        double latitude, double longitude, string title, string address, long? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, string? foursquare_id = default, string? foursquare_type = default, string? google_place_id = default, string? google_place_type = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        double latitude, double longitude, string title, string address, BotChatId? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, string? foursquare_id = default, string? foursquare_type = default, string? google_place_id = default, string? google_place_type = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendVenueRequest, BotMessage>(
             "sendVenue",
             new SendVenueRequest
@@ -1598,7 +1598,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send a rounded square MPEG4 video up to 1 minute long.</summary>
     public Task<BotMessage> SendVideoNoteAsync(
-        string video_note, long? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, long? duration = default, long? length = default, string? thumbnail = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        string video_note, BotChatId? chat_id = default, string? business_connection_id = default, long? message_thread_id = default, long? direct_messages_topic_id = default, BotEphemeralMessageParameters? ephemeral_message_parameters = default, long? duration = default, long? length = default, string? thumbnail = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotSuggestedPostParameters? suggested_post_parameters = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendVideoNoteRequest, BotMessage>(
             "sendVideoNote",
             new SendVideoNoteRequest
@@ -1624,7 +1624,7 @@ public partial class BotClient
 
     /// <summary>Use this method to send a message with an HTML widget.</summary>
     public Task<BotMessage> SendWidgetAsync(
-        long chat_id, string html, long? message_thread_id = default, long? width = default, long? height = default, string? public_data = default, string? chat_data = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? allow_queries = default, bool? is_shared = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string html, long? message_thread_id = default, long? width = default, long? height = default, string? public_data = default, string? chat_data = default, string? caption = default, string? parse_mode = default, BotMessageEntity[]? caption_entities = default, bool? show_caption_above_media = default, bool? allow_queries = default, bool? is_shared = default, bool? disable_notification = default, bool? protect_content = default, bool? allow_paid_broadcast = default, string? message_effect_id = default, BotReplyParameters? reply_parameters = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SendWidgetRequest, BotMessage>(
             "sendWidget",
             new SendWidgetRequest
@@ -1716,7 +1716,7 @@ public partial class BotClient
 
     /// <summary>Use this method to set a custom title for an administrator in a supergroup promoted by the bot.</summary>
     public Task<bool> SetChatAdministratorCustomTitleAsync(
-        long chat_id, long user_id, string custom_title, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long user_id, string custom_title, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SetChatAdministratorCustomTitleRequest, bool>(
             "setChatAdministratorCustomTitle",
             new SetChatAdministratorCustomTitleRequest
@@ -1729,7 +1729,7 @@ public partial class BotClient
 
     /// <summary>Use this method to set a tag for a regular member in a group or a supergroup.</summary>
     public Task<bool> SetChatMemberTagAsync(
-        long chat_id, long user_id, string? tag = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long user_id, string? tag = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SetChatMemberTagRequest, bool>(
             "setChatMemberTag",
             new SetChatMemberTagRequest
@@ -1754,7 +1754,7 @@ public partial class BotClient
 
     /// <summary>Use this method to set default chat permissions for all members.</summary>
     public Task<bool> SetChatPermissionsAsync(
-        long chat_id, BotChatPermissions permissions, bool? use_independent_chat_permissions = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, BotChatPermissions permissions, bool? use_independent_chat_permissions = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SetChatPermissionsRequest, bool>(
             "setChatPermissions",
             new SetChatPermissionsRequest
@@ -1767,7 +1767,7 @@ public partial class BotClient
 
     /// <summary>Use this method to set a new profile photo for the chat.</summary>
     public Task<bool> SetChatPhotoAsync(
-        long chat_id, BotInputFile photo, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string photo, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SetChatPhotoRequest, bool>(
             "setChatPhoto",
             new SetChatPhotoRequest
@@ -1779,7 +1779,7 @@ public partial class BotClient
 
     /// <summary>Use this method to set a new group sticker set for a supergroup.</summary>
     public Task<bool> SetChatStickerSetAsync(
-        long chat_id, string sticker_set_name, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string sticker_set_name, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<SetChatStickerSetRequest, bool>(
             "setChatStickerSet",
             new SetChatStickerSetRequest
@@ -2029,7 +2029,7 @@ public partial class BotClient
 
     /// <summary>Use this method to stop updating a live location message before live_period expires.</summary>
     public Task<BotMessage> StopMessageLiveLocationAsync(
-        long? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId? chat_id = default, string? business_connection_id = default, long? message_id = default, string? inline_message_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<StopMessageLiveLocationRequest, BotMessage>(
             "stopMessageLiveLocation",
             new StopMessageLiveLocationRequest
@@ -2044,7 +2044,7 @@ public partial class BotClient
 
     /// <summary>Use this method to stop a poll which was sent by the bot.</summary>
     public Task<BotPoll> StopPollAsync(
-        long chat_id, long message_id, string? business_connection_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_id, string? business_connection_id = default, BotReplyMarkup? reply_markup = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<StopPollRequest, BotPoll>(
             "stopPoll",
             new StopPollRequest
@@ -2084,7 +2084,7 @@ public partial class BotClient
 
     /// <summary>Use this method to unban a previously banned channel chat in a supergroup or channel.</summary>
     public Task<bool> UnbanChatSenderChatAsync(
-        long chat_id, long sender_chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long sender_chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UnbanChatSenderChatRequest, bool>(
             "unbanChatSenderChat",
             new UnbanChatSenderChatRequest
@@ -2096,7 +2096,7 @@ public partial class BotClient
 
     /// <summary>Use this method to unhide the 'General' topic in a forum supergroup chat.</summary>
     public Task<bool> UnhideGeneralForumTopicAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UnhideGeneralForumTopicRequest, bool>(
             "unhideGeneralForumTopic",
             new UnhideGeneralForumTopicRequest
@@ -2107,7 +2107,7 @@ public partial class BotClient
 
     /// <summary>Use this method to clear the list of pinned messages in a chat.</summary>
     public Task<bool> UnpinAllChatMessagesAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UnpinAllChatMessagesRequest, bool>(
             "unpinAllChatMessages",
             new UnpinAllChatMessagesRequest
@@ -2118,7 +2118,7 @@ public partial class BotClient
 
     /// <summary>Use this method to clear the list of pinned messages in a forum topic in a forum supergroup chat or a private chat with a user.</summary>
     public Task<bool> UnpinAllForumTopicMessagesAsync(
-        long chat_id, long message_thread_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, long message_thread_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UnpinAllForumTopicMessagesRequest, bool>(
             "unpinAllForumTopicMessages",
             new UnpinAllForumTopicMessagesRequest
@@ -2130,7 +2130,7 @@ public partial class BotClient
 
     /// <summary>Use this method to clear the list of pinned messages in a General forum topic.</summary>
     public Task<bool> UnpinAllGeneralForumTopicMessagesAsync(
-        long chat_id, CancellationToken cancellationToken = default)
+        BotChatId chat_id, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UnpinAllGeneralForumTopicMessagesRequest, bool>(
             "unpinAllGeneralForumTopicMessages",
             new UnpinAllGeneralForumTopicMessagesRequest
@@ -2155,7 +2155,7 @@ public partial class BotClient
 
     /// <summary>Use this method to upload a file with a sticker for later use in the createNewStickerSet, addStickerToSet, or replaceStickerInSet methods (the file can be used multiple times).</summary>
     public Task<BotFile> UploadStickerFileAsync(
-        long user_id, BotInputFile sticker, string sticker_format, CancellationToken cancellationToken = default)
+        long user_id, string sticker, string sticker_format, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<UploadStickerFileRequest, BotFile>(
             "uploadStickerFile",
             new UploadStickerFileRequest
@@ -2168,7 +2168,7 @@ public partial class BotClient
 
     /// <summary>Verifies a chat on behalf of the organization which is represented by the bot.</summary>
     public Task<bool> VerifyChatAsync(
-        long chat_id, string? custom_description = default, string? custom_description_parse_mode = default, BotMessageEntity[]? custom_description_entities = default, CancellationToken cancellationToken = default)
+        BotChatId chat_id, string? custom_description = default, string? custom_description_parse_mode = default, BotMessageEntity[]? custom_description_entities = default, CancellationToken cancellationToken = default)
         => SendGeneratedAsync<VerifyChatRequest, bool>(
             "verifyChat",
             new VerifyChatRequest
@@ -2253,7 +2253,7 @@ internal sealed record AnswerWidgetQueryRequest
 
 internal sealed record ApproveChatJoinRequestRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long UserId { get; init; }
 }
 
@@ -2266,7 +2266,7 @@ internal sealed record ApproveSuggestedPostRequest
 
 internal sealed record BanChatSenderChatRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long SenderChatId { get; init; }
 }
 
@@ -2277,13 +2277,13 @@ internal sealed record CloseRequest
 
 internal sealed record CloseForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageThreadId { get; init; }
 }
 
 internal sealed record CloseGeneralForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record ConvertGiftToStarsRequest
@@ -2294,7 +2294,7 @@ internal sealed record ConvertGiftToStarsRequest
 
 internal sealed record CreateChatSubscriptionInviteLinkRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long SubscriptionPeriod { get; init; }
     public required long SubscriptionPrice { get; init; }
     public string? Name { get; init; }
@@ -2302,7 +2302,7 @@ internal sealed record CreateChatSubscriptionInviteLinkRequest
 
 internal sealed record CreateForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string Name { get; init; }
     public long? IconColor { get; init; }
     public string? IconCustomEmojiId { get; init; }
@@ -2346,7 +2346,7 @@ internal sealed record CreateNewStickerSetRequest
 
 internal sealed record DeclineChatJoinRequestRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long UserId { get; init; }
 }
 
@@ -2359,7 +2359,7 @@ internal sealed record DeclineSuggestedPostRequest
 
 internal sealed record DeleteAllMessageReactionsRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public long? UserId { get; init; }
     public long? ActorChatId { get; init; }
 }
@@ -2378,30 +2378,30 @@ internal sealed record DeleteBusinessMessagesRequest
 
 internal sealed record DeleteChatPhotoRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record DeleteChatStickerSetRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record DeleteEphemeralMessageRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long ReceiverUserId { get; init; }
     public required long EphemeralMessageId { get; init; }
 }
 
 internal sealed record DeleteForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageThreadId { get; init; }
 }
 
 internal sealed record DeleteMessageReactionRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageId { get; init; }
     public long? UserId { get; init; }
     public long? ActorChatId { get; init; }
@@ -2409,7 +2409,7 @@ internal sealed record DeleteMessageReactionRequest
 
 internal sealed record DeleteMessagesRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long[] MessageIds { get; init; }
 }
 
@@ -2437,7 +2437,7 @@ internal sealed record DeleteStoryRequest
 
 internal sealed record EditChatInviteLinkRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string InviteLink { get; init; }
     public string? Name { get; init; }
     public long? ExpireDate { get; init; }
@@ -2447,14 +2447,14 @@ internal sealed record EditChatInviteLinkRequest
 
 internal sealed record EditChatSubscriptionInviteLinkRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string InviteLink { get; init; }
     public string? Name { get; init; }
 }
 
 internal sealed record EditEphemeralMessageCaptionRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long ReceiverUserId { get; init; }
     public required long EphemeralMessageId { get; init; }
     public string? Caption { get; init; }
@@ -2466,7 +2466,7 @@ internal sealed record EditEphemeralMessageCaptionRequest
 
 internal sealed record EditEphemeralMessageMediaRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long ReceiverUserId { get; init; }
     public required long EphemeralMessageId { get; init; }
     public required BotInputMedia Media { get; init; }
@@ -2475,7 +2475,7 @@ internal sealed record EditEphemeralMessageMediaRequest
 
 internal sealed record EditEphemeralMessageReplyMarkupRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long ReceiverUserId { get; init; }
     public required long EphemeralMessageId { get; init; }
     public BotReplyMarkup? ReplyMarkup { get; init; }
@@ -2483,7 +2483,7 @@ internal sealed record EditEphemeralMessageReplyMarkupRequest
 
 internal sealed record EditEphemeralMessageTextRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long ReceiverUserId { get; init; }
     public required long EphemeralMessageId { get; init; }
     public string? Text { get; init; }
@@ -2496,7 +2496,7 @@ internal sealed record EditEphemeralMessageTextRequest
 
 internal sealed record EditForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageThreadId { get; init; }
     public string? Name { get; init; }
     public string? IconCustomEmojiId { get; init; }
@@ -2504,13 +2504,13 @@ internal sealed record EditForumTopicRequest
 
 internal sealed record EditGeneralForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string Name { get; init; }
 }
 
 internal sealed record EditMessageChecklistRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string BusinessConnectionId { get; init; }
     public required long MessageId { get; init; }
     public required BotInputChecklist Checklist { get; init; }
@@ -2521,7 +2521,7 @@ internal sealed record EditMessageLiveLocationRequest
 {
     public required double Latitude { get; init; }
     public required double Longitude { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageId { get; init; }
     public string? InlineMessageId { get; init; }
@@ -2535,7 +2535,7 @@ internal sealed record EditMessageLiveLocationRequest
 internal sealed record EditMessageMediaRequest
 {
     public required BotInputMedia Media { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageId { get; init; }
     public string? InlineMessageId { get; init; }
@@ -2544,7 +2544,7 @@ internal sealed record EditMessageMediaRequest
 
 internal sealed record EditMessageWidgetDataRequest
 {
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public long? MessageId { get; init; }
     public string? InlineMessageId { get; init; }
     public string? PublicData { get; init; }
@@ -2578,7 +2578,7 @@ internal sealed record EditUserStarSubscriptionRequest
 
 internal sealed record ExportChatInviteLinkRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record GetAvailableGiftsRequest
@@ -2613,7 +2613,7 @@ internal sealed record GetBusinessConnectionRequest
 
 internal sealed record GetChatGiftsRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public bool? ExcludeUnsaved { get; init; }
     public bool? ExcludeSaved { get; init; }
     public bool? ExcludeUnlimited { get; init; }
@@ -2713,7 +2713,7 @@ internal sealed record GetUniqueGiftRequest
 
 internal sealed record GetUserChatBoostsRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long UserId { get; init; }
 }
 
@@ -2762,7 +2762,7 @@ internal sealed record GiftPremiumSubscriptionRequest
 
 internal sealed record HideGeneralForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record LogOutRequest
@@ -2804,7 +2804,7 @@ internal sealed record RemoveBusinessAccountProfilePhotoRequest
 
 internal sealed record RemoveChatVerificationRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record RemoveMyProfilePhotoRequest
@@ -2819,13 +2819,13 @@ internal sealed record RemoveUserVerificationRequest
 
 internal sealed record ReopenForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageThreadId { get; init; }
 }
 
 internal sealed record ReopenGeneralForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record ReplaceManagedBotTokenRequest
@@ -2853,7 +2853,7 @@ internal sealed record RepostStoryRequest
 
 internal sealed record RevokeChatInviteLinkRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string InviteLink { get; init; }
 }
 
@@ -2881,7 +2881,7 @@ internal sealed record SendChatJoinRequestWebAppRequest
 
 internal sealed record SendChecklistRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string BusinessConnectionId { get; init; }
     public required BotInputChecklist Checklist { get; init; }
     public bool? DisableNotification { get; init; }
@@ -2893,7 +2893,7 @@ internal sealed record SendChecklistRequest
 
 internal sealed record SendDiceRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
     public long? DirectMessagesTopicId { get; init; }
@@ -2909,7 +2909,7 @@ internal sealed record SendDiceRequest
 
 internal sealed record SendGameRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string GameShortName { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
@@ -2924,7 +2924,7 @@ internal sealed record SendGameRequest
 internal sealed record SendGiftRequest
 {
     public required string GiftId { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public long? UserId { get; init; }
     public bool? PayForUpgrade { get; init; }
     public string? Text { get; init; }
@@ -2934,7 +2934,7 @@ internal sealed record SendGiftRequest
 
 internal sealed record SendInvoiceRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string Title { get; init; }
     public required string Description { get; init; }
     public required string Payload { get; init; }
@@ -2971,7 +2971,7 @@ internal sealed record SendLivePhotoRequest
 {
     public required string LivePhoto { get; init; }
     public required string Photo { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
     public long? DirectMessagesTopicId { get; init; }
@@ -3004,7 +3004,7 @@ internal sealed record SendMessageDraftRequest
 
 internal sealed record SendPaidMediaRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long StarCount { get; init; }
     public required BotInputPaidMedia[] Media { get; init; }
     public string? BusinessConnectionId { get; init; }
@@ -3025,7 +3025,7 @@ internal sealed record SendPaidMediaRequest
 
 internal sealed record SendPollRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string Question { get; init; }
     public required BotInputPollOption[] Options { get; init; }
     public string? BusinessConnectionId { get; init; }
@@ -3064,7 +3064,7 @@ internal sealed record SendPollRequest
 internal sealed record SendRichMessageRequest
 {
     public required BotInputRichMessage RichMessage { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
     public long? DirectMessagesTopicId { get; init; }
@@ -3090,7 +3090,7 @@ internal sealed record SendRichMessageDraftRequest
 
 internal sealed record SendSharedWidgetRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string WidgetId { get; init; }
     public long? MessageThreadId { get; init; }
     public string? ChatData { get; init; }
@@ -3112,7 +3112,7 @@ internal sealed record SendVenueRequest
     public required double Longitude { get; init; }
     public required string Title { get; init; }
     public required string Address { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
     public long? DirectMessagesTopicId { get; init; }
@@ -3133,7 +3133,7 @@ internal sealed record SendVenueRequest
 internal sealed record SendVideoNoteRequest
 {
     public required string VideoNote { get; init; }
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageThreadId { get; init; }
     public long? DirectMessagesTopicId { get; init; }
@@ -3152,7 +3152,7 @@ internal sealed record SendVideoNoteRequest
 
 internal sealed record SendWidgetRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string Html { get; init; }
     public long? MessageThreadId { get; init; }
     public long? Width { get; init; }
@@ -3208,14 +3208,14 @@ internal sealed record SetBusinessAccountUsernameRequest
 
 internal sealed record SetChatAdministratorCustomTitleRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long UserId { get; init; }
     public required string CustomTitle { get; init; }
 }
 
 internal sealed record SetChatMemberTagRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long UserId { get; init; }
     public string? Tag { get; init; }
 }
@@ -3228,20 +3228,20 @@ internal sealed record SetChatMenuButtonRequest
 
 internal sealed record SetChatPermissionsRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required BotChatPermissions Permissions { get; init; }
     public bool? UseIndependentChatPermissions { get; init; }
 }
 
 internal sealed record SetChatPhotoRequest
 {
-    public required long ChatId { get; init; }
-    public required BotInputFile Photo { get; init; }
+    public required BotChatId ChatId { get; init; }
+    public required string Photo { get; init; }
 }
 
 internal sealed record SetChatStickerSetRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required string StickerSetName { get; init; }
 }
 
@@ -3377,7 +3377,7 @@ internal sealed record SetUserEmojiStatusRequest
 
 internal sealed record StopMessageLiveLocationRequest
 {
-    public long? ChatId { get; init; }
+    public BotChatId? ChatId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public long? MessageId { get; init; }
     public string? InlineMessageId { get; init; }
@@ -3386,7 +3386,7 @@ internal sealed record StopMessageLiveLocationRequest
 
 internal sealed record StopPollRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageId { get; init; }
     public string? BusinessConnectionId { get; init; }
     public BotReplyMarkup? ReplyMarkup { get; init; }
@@ -3408,29 +3408,29 @@ internal sealed record TransferGiftRequest
 
 internal sealed record UnbanChatSenderChatRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long SenderChatId { get; init; }
 }
 
 internal sealed record UnhideGeneralForumTopicRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record UnpinAllChatMessagesRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record UnpinAllForumTopicMessagesRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public required long MessageThreadId { get; init; }
 }
 
 internal sealed record UnpinAllGeneralForumTopicMessagesRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
 }
 
 internal sealed record UpgradeGiftRequest
@@ -3444,13 +3444,13 @@ internal sealed record UpgradeGiftRequest
 internal sealed record UploadStickerFileRequest
 {
     public required long UserId { get; init; }
-    public required BotInputFile Sticker { get; init; }
+    public required string Sticker { get; init; }
     public required string StickerFormat { get; init; }
 }
 
 internal sealed record VerifyChatRequest
 {
-    public required long ChatId { get; init; }
+    public required BotChatId ChatId { get; init; }
     public string? CustomDescription { get; init; }
     public string? CustomDescriptionParseMode { get; init; }
     public BotMessageEntity[]? CustomDescriptionEntities { get; init; }

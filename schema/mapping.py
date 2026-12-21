@@ -55,6 +55,9 @@ SCALARS = {
 # Unions the engine does model, because they are the same three shapes everywhere they appear.
 UNIONS = {
     "InlineKeyboardMarkup or ReplyKeyboardMarkup or ReplyKeyboardRemove or ForceReply": "BotReplyMarkup?",
+    # A file is either a reference Telegram already holds or bytes this client uploads; the record
+    # carries the reference and the upload overloads replace it with the multipart part.
+    "InputFile": "string?",
     "InputFile or String": "string?",
 }
 
@@ -106,7 +109,9 @@ def _csharp(bot_type: str, names: set[str], parameter: str | None) -> str:
     if bot_type in SCALARS:
         return SCALARS[bot_type]
     if bot_type == "Integer or String":
-        return "long?" if parameter in {"chat_id", "from_chat_id"} else "string?"
+        # Every use of this union in Bot API 10.5 is a chat reference, which may be an id or a
+        # @username; BotChatId carries both without a lookup step.
+        return "BotChatId?"
     if bot_type in UNIONS:
         return UNIONS[bot_type]
     if bot_type.endswith("[]"):

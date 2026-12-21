@@ -9,7 +9,7 @@ namespace Cnet.BotApi;
 public sealed partial class BotClient
 {
     public Task<BotMessage> SendVideoAsync(
-        long chatId,
+        BotChatId chatId,
         string video,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -30,7 +30,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendVideoAsync(
-        long chatId,
+        BotChatId chatId,
         Stream video,
         string fileName,
         string? caption = null,
@@ -60,7 +60,7 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessage> SendAudioAsync(
-        long chatId,
+        BotChatId chatId,
         string audio,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -81,7 +81,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendAudioAsync(
-        long chatId,
+        BotChatId chatId,
         Stream audio,
         string fileName,
         string? caption = null,
@@ -111,7 +111,7 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessage> SendVoiceAsync(
-        long chatId,
+        BotChatId chatId,
         string voice,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -132,7 +132,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendVoiceAsync(
-        long chatId,
+        BotChatId chatId,
         Stream voice,
         string fileName,
         string? caption = null,
@@ -162,7 +162,7 @@ public sealed partial class BotClient
     }
 
     public Task<BotMessage> SendAnimationAsync(
-        long chatId,
+        BotChatId chatId,
         string animation,
         string? caption = null,
         SendMessageOptions? options = null,
@@ -183,7 +183,7 @@ public sealed partial class BotClient
             cancellationToken);
 
     public Task<BotMessage> SendAnimationAsync(
-        long chatId,
+        BotChatId chatId,
         Stream animation,
         string fileName,
         string? caption = null,
@@ -213,7 +213,7 @@ public sealed partial class BotClient
     }
 }
 
-internal sealed record VideoRequest(long ChatId, string Video)
+internal sealed record VideoRequest(BotChatId ChatId, string Video)
 {
     public string? Caption { get; init; }
 
@@ -228,7 +228,7 @@ internal sealed record VideoRequest(long ChatId, string Video)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record AudioRequest(long ChatId, string Audio)
+internal sealed record AudioRequest(BotChatId ChatId, string Audio)
 {
     public string? Caption { get; init; }
 
@@ -243,7 +243,7 @@ internal sealed record AudioRequest(long ChatId, string Audio)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record VoiceRequest(long ChatId, string Voice)
+internal sealed record VoiceRequest(BotChatId ChatId, string Voice)
 {
     public string? Caption { get; init; }
 
@@ -258,7 +258,7 @@ internal sealed record VoiceRequest(long ChatId, string Voice)
     public int? MessageThreadId { get; init; }
 }
 
-internal sealed record AnimationRequest(long ChatId, string Animation)
+internal sealed record AnimationRequest(BotChatId ChatId, string Animation)
 {
     public string? Caption { get; init; }
 
