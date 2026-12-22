@@ -73,7 +73,7 @@ public sealed class TypedTransportTests
         {
             Method = method;
             Body = parameters;
-            return Task.FromResult(JsonDocument.Parse(result).RootElement.Clone());
+            return Task.FromResult(JsonElement.Parse(result));
         }
 
         public Task<JsonElement> SendStreamAsync(string method, string fileField, JsonElement? parameters, Stream content, string fileName, CancellationToken cancellationToken = default)
