@@ -60,7 +60,7 @@ public sealed partial class BotClient
         return await ReadResponseAsync(request, RawJsonContext.Default.ApiResponseJsonElement, cancellationToken).ConfigureAwait(false);
     }
 
-    private static readonly JsonElement EmptyParameters = JsonDocument.Parse("{}").RootElement.Clone();
+    private static readonly JsonElement EmptyParameters = JsonElement.Parse("{}");
 
     private Task<JsonElement> SendRawCoreAsync(string method, JsonElement parameters, CancellationToken cancellationToken)
         => SendAsync(
