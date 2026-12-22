@@ -1,6 +1,8 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Cnet.Contracts/Cnet.Contracts.csproj" />
     <Project Path="src/Cnet.BotApi/Cnet.BotApi.csproj" />
+    <Project Path="src/Cnet.Scheduling/Cnet.Scheduling.csproj" />
     <Project Path="src/Cnet.Compiler/Cnet.Compiler.csproj" />
     <Project Path="src/Cnet.AspNetCore/Cnet.AspNetCore.csproj" />
     <Project Path="src/Cnet.TelegramBot/Cnet.TelegramBot.csproj" />

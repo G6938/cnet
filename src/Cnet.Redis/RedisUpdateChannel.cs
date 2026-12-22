@@ -337,6 +337,7 @@ public sealed class RedisUpdateChannel : IUpdateChannel, IDisposable
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             _logger.StreamAckFailed(exception);
+            throw;
         }
     }
 

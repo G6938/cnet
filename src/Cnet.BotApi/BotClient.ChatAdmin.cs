@@ -142,15 +142,6 @@ public sealed partial class BotClient
             AdminJsonContext.Default.ApiResponseBotChatInviteLink,
             cancellationToken);
 }
-
-/// <summary>A chat, with every field the runtime does not model kept in extension data.</summary>
-public sealed record BotChatMember(string Status, BotUser User)
-{
-    public bool? IsAnonymous { get; init; }
-
-    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
-}
-
 /// <summary>Rights for <c>promoteChatMember</c>. Unset means "unchanged" on the server side.</summary>
 public sealed record BotChatAdminRights
 {
@@ -210,24 +201,6 @@ public sealed record BotChatPermissions
 
     public static BotChatPermissions Muted { get; } = new();
 }
-
-public sealed record BotChatInviteLink(string InviteLink, bool CreatesJoinRequest)
-{
-    public BotUser? Creator { get; init; }
-
-    public bool? IsPrimary { get; init; }
-
-    public bool? IsRevoked { get; init; }
-
-    public string? Name { get; init; }
-
-    public int? ExpireDate { get; init; }
-
-    public int? MemberLimit { get; init; }
-
-    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
-}
-
 internal sealed record ChatIdRequest(BotChatId ChatId);
 
 internal sealed record ChatMemberRequest(BotChatId ChatId, long UserId);

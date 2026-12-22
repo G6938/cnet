@@ -14,6 +14,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Cnet\Cnet.csproj" />
+    <ProjectReference Include="..\..\src\Cnet.Contracts\Cnet.Contracts.csproj" />
     <ProjectReference Include="..\..\src\Cnet.BotApi\Cnet.BotApi.csproj" />
     <ProjectReference Include="..\..\src\Cnet.Testing\Cnet.Testing.csproj" />
     <ProjectReference Include="..\..\src\Cnet.TelegramBot\Cnet.TelegramBot.csproj" />
@@ -22,6 +23,10 @@
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BenchmarkDotNet" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Cnet.Contracts" />
   </ItemGroup>
 
 </Project>

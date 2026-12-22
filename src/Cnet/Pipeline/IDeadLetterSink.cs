@@ -4,8 +4,7 @@ namespace Cnet.Pipeline;
 
 /// <summary>
 /// Where an update goes after it has failed <see cref="CnetOptions.MaxUpdateAttempts"/> times.
-/// Without one, the runtime logs the dead-letter and acknowledges the update, so a permanently
-/// failing update cannot be redelivered forever.
+/// If the sink is missing or fails, the leased update remains unacknowledged and can be redelivered.
 /// </summary>
 public interface IDeadLetterSink
 {

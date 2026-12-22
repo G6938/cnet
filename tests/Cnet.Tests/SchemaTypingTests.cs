@@ -17,6 +17,9 @@ public sealed class SchemaTypingTests
 
     private static readonly Assembly Engine = typeof(BotClient).Assembly;
 
+    /// <summary>Models live in the contract assembly; the engine holds the methods that send them.</summary>
+    private static readonly Assembly Contracts = typeof(BotUpdate).Assembly;
+
     /// <summary>The engine's wire convention: snake_case names, nulls omitted.</summary>
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
@@ -72,8 +75,8 @@ public sealed class SchemaTypingTests
     [Fact]
     public void OnlyDocumentedUnionsStayJsonElement()
     {
-        var unmodelled = Engine.GetTypes()
-            .Where(type => type.Namespace == "Cnet.BotApi" && !type.IsNested)
+        var unmodelled = Contracts.GetTypes()
+            .Where(type => type.Namespace == "Cnet.Contracts" && !type.IsNested)
             .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
             .Where(property => property.PropertyType == typeof(JsonElement?))
             .Select(property => $"{property.DeclaringType!.Name}.{property.Name}")
@@ -161,11 +164,11 @@ public sealed class SchemaTypingTests
     {
         if (Handwritten.TryGetValue(documentedType, out var handwritten))
         {
-            return Engine.GetType($"Cnet.BotApi.{handwritten}")
+            return Contracts.GetType($"Cnet.Contracts.{handwritten}")
                 ?? throw new InvalidOperationException($"'{documentedType}' maps to '{handwritten}', which does not exist.");
         }
 
-        return Engine.GetType($"Cnet.BotApi.Bot{Clean(documentedType)}")
+        return Contracts.GetType($"Cnet.Contracts.Bot{Clean(documentedType)}")
             ?? throw new InvalidOperationException($"'{documentedType}' has no generated model.");
     }
 

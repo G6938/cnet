@@ -5,13 +5,49 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.1-preview.2] - 2026-12-22
+
+Experimental release. The independent engine and adapter need further compatibility and
+reliability validation; see [the release roadmap](docs/ROADMAP.md).
 
 Engine 1.9: an independent Bot API client under `src/Cnet.BotApi`, an adapter that runs the current
 runtime on it, and the tests that hold both to the same bytes.
 
 ### Added
 
+- **`Cnet.Contracts`** — the layer boundary as its own package: `IBotTransport` (`SendRawAsync`,
+  `DownloadFileAsync`, `SupportsLocalServer`) plus the whole model set, 416 generated types and the
+  hand-written `BotUpdate`/`BotMessage`/`BotChat`/`BotUser`/`BotCallbackQuery` shapes. The engine and
+  the runtime both reference it, so a transport can be swapped without dragging Telegram.Bot along.
+- **`Cnet.Scheduling`** — `IScheduledJob` with `JobSchedule.Every` (`JobTiming.FixedRate` or
+  `FixedDelay`) and `DailyAt`, run by one hosted service that keeps the UTC rhythm, resolves each job
+  from a fresh scope, never starts the same job twice, and counts failures instead of stopping. It
+  handles the cases production hits: `MisfirePolicy` (`Skip`/`RunOnce`/`CatchUp` with
+  `MaxCatchUpRuns`), `MisfireThreshold`, `ShutdownTimeout` that waits for running jobs before
+  cancelling them, a cooperative `JobTimeout`, and an `IScheduledJobLock` seam for running one schedule
+  across replicas (in-process by default).
+- **Streaming on the transport contract** — `IBotTransport.SendStreamAsync(method, fileField,
+  parameters, content, fileName)` sends a multipart request whose parameters are a JSON object and
+  whose file is its own part. The engine implements it, the adapter carries it, and a caller holding
+  only the contract can upload without touching a concrete client.
+- **`AdapterModelFidelity`** — the adapter now defaults to `Full`: a message is re-read from its payload
+  so `photo`, `entities`, `reply_to_message` and the rest reach a handler. `Fast` copies only the fields
+  the runtime routes on; measured throughput is the same within noise, so the safe option is the
+  default and the choice is still yours.
+- **Independent benchmark floor** — `--stress … --raw` measures the same work with no framework (parse,
+  serialise, parse), so the load table can say what the pipeline costs against what JSON costs.
+- **Typed transport API** — `BotTransportApi`, generated from the same schema, lays the 152 typed
+  methods over any `IBotTransport`, so a caller holding only the transport contract never deals in
+  method names or hand-written JSON. Methods that carry a local file stay on `BotClient`, where the
+  request can stream.
+- **Message fidelity through the adapter** — a message is now converted over JSON using its own
+  extension data, so `photo`, `entities`, `reply_to_message` and the other fields the runtime does not
+  route on reach the handler instead of being dropped by a field-by-field copy.
+- **Adapter AOT** — the raw path binds requests and responses through Telegram.Bot's
+  `JsonBotSerializerContext` and refuses a file-carrying request by walking metadata rather than
+  reflection. cnet's own call sites now publish with zero IL warnings, and an AOT probe runs a full
+  `getUpdates`/`sendMessage` round trip; Telegram.Bot's own polymorphic converters remain
+  reflection-based and are documented as such.
 - **`Cnet.BotApi`** — a dependency-free Bot API client with source-generated JSON, covering every
   call `CnetClient` exposes: `getMe`, `getUpdates`, `sendMessage`, `editMessageText`, media sends
   (`sendPhoto`, `sendDocument`, `sendSticker`), `copyMessage`, `deleteMessage`,
@@ -40,6 +76,19 @@ runtime on it, and the tests that hold both to the same bytes.
 - **Golden fixtures** for updates, responses and errors, shared with the benchmarks.
 - `Update`/`Message`/`User`/`Chat`/`CallbackQuery` contracts with `[JsonExtensionData]`: unmodelled
   fields survive a round trip instead of being lost.
+
+### Fixed
+
+- `BotClient.SendRawAsync("getMe")` and every other parameterless raw send threw
+  `InvalidOperationException` from the JSON writer, because a missing parameter object reached the
+  wire as an undefined `JsonElement`. It now goes out as `{}` — found by the transport-contract test.
+
+### Changed
+
+- The model types moved from `Cnet.BotApi` into `Cnet.Contracts` (namespace `Cnet.Contracts`), and the
+  engine, adapter, runtime, tests and benchmarks take them in through a project-level `using`.
+- `Cnet.BotApi`'s package id is `cnet.botapi`, matching the rest of the suite (it was `cnet.BotApi`
+  and had never been published).
 
 ### Schema
 

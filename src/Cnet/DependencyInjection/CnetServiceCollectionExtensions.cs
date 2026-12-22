@@ -1,4 +1,5 @@
 using Cnet.Albums;
+using Cnet.Contracts;
 using Cnet.Pipeline;
 using Cnet.Polling;
 using Cnet.Routing;
@@ -61,6 +62,14 @@ public static class CnetServiceCollectionExtensions
             });
 
         services.TryAddSingleton<CnetClient>();
+
+        // The transport contract is optional: it exists for callers that want the raw wire (a proxy, a
+        // recorder, tooling) without going through the send helpers. Not every transport offers it.
+        services.TryAddSingleton<IBotTransport>(provider =>
+            provider.GetRequiredService<ITelegramBotClient>() as IBotTransport
+            ?? throw new InvalidOperationException(
+                "The selected transport does not implement IBotTransport. It is offered by the cnet engine; " +
+                "with Telegram.Bot, use ITelegramBotClient directly."));
         services.TryAddSingleton<CnetRouter>();
         services.TryAddSingleton<IOutboundThrottle, OutboundThrottle>();
         services.TryAddSingleton<ISessionStorage, InMemorySessionStorage>();

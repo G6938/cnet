@@ -20,12 +20,32 @@ public static class CnetTransportExtensions
 
         builder.Services.AddOptions<CnetOptions>().Configure(options => options.Transport = CnetTransport.CnetEngine);
         builder.Services.RemoveAll<ICnetEngineClientFactory>();
-        builder.Services.AddSingleton<ICnetEngineClientFactory>(provider => new EngineClientFactory(httpClient, provider));
+        builder.Services.AddSingleton<ICnetEngineClientFactory>(provider => new EngineClientFactory(httpClient, provider, AdapterModelFidelity.Full));
 
         return builder;
     }
 
-    private sealed class EngineClientFactory(HttpClient? httpClient, IServiceProvider services) : ICnetEngineClientFactory
+    /// <summary>
+    /// Same switch, with a say over how much of a message reaches the handler.
+    /// <see cref="AdapterModelFidelity.Fast"/> copies the fields the runtime routes on;
+    /// <see cref="AdapterModelFidelity.Full"/> re-reads the whole payload so <c>photo</c>,
+    /// <c>entities</c> and replies survive, at the cost of a JSON round trip per message.
+    /// </summary>
+    public static CnetBuilder UseCnetTransport(
+        this CnetBuilder builder,
+        AdapterModelFidelity fidelity,
+        HttpClient? httpClient = null)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+
+        builder.Services.AddOptions<CnetOptions>().Configure(options => options.Transport = CnetTransport.CnetEngine);
+        builder.Services.RemoveAll<ICnetEngineClientFactory>();
+        builder.Services.AddSingleton<ICnetEngineClientFactory>(provider => new EngineClientFactory(httpClient, provider, fidelity));
+
+        return builder;
+    }
+
+    private sealed class EngineClientFactory(HttpClient? httpClient, IServiceProvider services, AdapterModelFidelity fidelity) : ICnetEngineClientFactory
     {
         private IServiceProvider ServiceProvider { get; } = services;
 
@@ -40,6 +60,7 @@ public static class CnetTransportExtensions
                 // A running bot keeps polling when it meets an update kind this adapter cannot map;
                 // the kind is logged instead of the whole batch failing.
                 UnmappedUpdates = UnmappedUpdateKind.Skip,
+                ModelFidelity = fidelity,
             };
         }
     }

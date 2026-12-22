@@ -5,6 +5,23 @@ adapter can carry, and that the engine puts the same bytes on the wire as Telegr
 enforced by `tests/Cnet.Tests/ParityTests.cs`, `TelegramAdapterTests.cs`, `WireParityTests.cs` and
 `TransportParityTests.cs` against checked-in fixtures.
 
+## Where the contracts live
+
+`Cnet.Contracts` is the boundary, and it depends on nothing:
+
+| Piece | Package | What it promises |
+|---|---|---|
+| `IBotTransport` | `cnet.contracts` | the wire: `SendRawAsync`, `DownloadFileAsync`, `SupportsLocalServer` |
+| Models (442 types) | `cnet.contracts` | every documented Bot API 10.5 shape, forward-compatible through extension data |
+| `BotClient` (194 methods) | `cnet.botapi` | the typed calls, one per documented method, over that transport |
+| `BotTransportApi` (152 methods) | `cnet.botapi` | the same schema-driven API laid over *any* `IBotTransport`, for callers that only hold the contract |
+| Runtime (`Cnet`) | `cnet` | routing, pipeline, sessions, throttling — still written against Telegram.Bot's models |
+
+The engine and the adapter both implement `IBotTransport`; the runtime exposes whichever transport is
+selected as `IBotTransport` in the container and says so plainly when that transport does not offer
+it. Migrating the runtime's own handler-facing types off Telegram.Bot is the remaining 2.0 job, and
+`docs/api-coupling.md` counts it (80 public members over 18 types).
+
 ## The four contracts
 
 `Update`, `Message`, `User` and `Chat` (with `CallbackQuery`) are modelled as the *subset cnet's
@@ -78,28 +95,33 @@ adapter**, hand-mapped or not.
 
 Two limits are enforced rather than hoped for:
 
-- **A request carrying a local file is refused**, not sent. `CarriesUpload` walks the request object
-  graph for an `InputFile`; a serialised upload would otherwise look like an ordinary string and the
-  file would silently not arrive.
-- **Reflection-based binding** is used on the raw path only. It is fine for the compatibility adapter;
-  it is never on the engine's own path, which is source-generated and AOT-clean.
+- **A request that can carry a local file is refused**, not sent. `MayCarryUpload` walks the *metadata*
+  Telegram.Bot's own `JsonBotSerializerContext` describes — property types, never member reflection —
+  and refuses a request whose type graph reaches `InputFile`. A serialised upload would otherwise look
+  like an ordinary string and the file would silently not arrive.
+- **Every binding is metadata-driven.** Request bodies serialise through
+  `JsonBotSerializerContext.Default.GetTypeInfo(type)`, results bind through the same context, and a
+  type the context does not describe is refused by name instead of failing inside a serializer.
 
-The adapter is therefore **not** AOT-supported, and this is measured rather than assumed. Publishing an
-app that calls through the raw path and compiling for Native AOT reports:
+### What Native AOT actually reports
 
-| Call site | Warning |
+Measured, not assumed, with `TrimmerSingleWarn=false` on a `PublishAot` build of a program that drives
+the adapter end to end:
+
+| Scope | Result |
 |---|---|
-| `TelegramBotAdapter.SendRequestCoreAsync` | IL2026, IL3050 (reaches the annotated raw path) |
-| `TelegramBotAdapter.DeserializeResult<T>` | IL2026, IL3050 (`JsonSerializer.Deserialize<T>(string, …)`) |
-| `TelegramModelMapper.DeserializeTelegram<T>` | IL2026, IL3050 |
+| cnet call sites (adapter, mapper, engine, contracts) | **zero** IL2026 / IL2075 / IL3050 |
+| the AOT-published probe binary | runs a full round trip — `getUpdates` mapped to Telegram.Bot models, `sendMessage` written to the wire |
+| Telegram.Bot's own assembly | IL2072 / IL2026 / IL3050 inside `Serialization.PolymorphicJsonConverter` and `Serialization.ReplyMarkupConverter`, surfaced as the aggregate IL2104 / IL3053 |
 
-The raw path now carries `[RequiresUnreferencedCode]` and `[RequiresDynamicCode]` with the reason
-inline, so the warning names the method instead of surfacing as a run-time failure: a caller compiling
-for AOT sees which call gives that up.
+So the honest rule is narrower than "the adapter is AOT-supported": **cnet's own code is AOT-clean, and
+whether the adapter survives a given AOT build depends on which Telegram.Bot models a call touches** —
+its polymorphic converters are reflection-based. The supported path for a Native AOT deployment remains
+the engine, `cnet.botapi` + `cnet.contracts`, which publishes with no warnings at all.
 
-A program that only constructs the adapter and calls mapped methods publishes clean, because those
-symbols are never reached. `Cnet.BotApi` on its own publishes clean and runs: no IL warnings, a 2.8 MB
-native binary. So the rule is: **AOT ⇒ the engine, not the adapter**.
+Sizes, for the record: `Cnet.Contracts` is 377 KB and `Cnet.BotApi` 4.2 MB of managed IL; the 5.98 MB
+figure quoted in reviews is the *probe application* (IL + the trimmed .NET runtime), not the framework
+footprint of a package.
 
 `SendRawAsync(method, parameters)` is also public on the engine, so a caller holding new Bot API
 parameters is never blocked by a missing wrapper.
@@ -131,9 +153,9 @@ the sink did not accept.** Three outcomes, no fourth:
 |---|---|---|
 | sink accepts the update | it is written, the rest of the poll is delivered | retained |
 | sink throws | the whole poll fails with the sink's exception, logged | the runtime re-reads the same offset and the update comes back |
-| no sink registered | logged as an error naming the update and the kind, then skipped | **not** retained — the only losing case, and it is loud |
+| no sink registered | logged as an error naming the update and the kind; the poll fails | the runtime re-reads the same offset |
 
-`FileUnmappedUpdateSink` is the built-in way to stop that last case from happening; each line is the
+`FileUnmappedUpdateSink` is a built-in storage option; each line is the
 update id, the kind and the payload exactly as Telegram sent it, so it can be replayed later:
 
 ```csharp

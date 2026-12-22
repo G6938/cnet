@@ -2,6 +2,10 @@
 
 # cnet
 
+> Preview release: the independent engine, contracts, scheduler, and adapter are experimental.
+> Live Telegram interoperability and extended soak testing have not been verified.
+> Redis stream trimming can remove pending entries. The default runtime uses Telegram.Bot.
+
 [![CI](https://img.shields.io/github/actions/workflow/status/G6938/cnet/ci.yml?branch=main&label=CI)](https://github.com/G6938/cnet/actions/workflows/ci.yml)
 [![NuGet](https://img.shields.io/nuget/v/cnet.svg)](https://www.nuget.org/packages/cnet)
 [![Downloads](https://img.shields.io/nuget/dt/cnet.svg)](https://www.nuget.org/packages/cnet)
@@ -63,15 +67,18 @@ Two packages carry the Bot API layer, and the runtime is identical on both:
 
 | Package | Role |
 |---|---|
-| `cnet.botapi` | Standalone Bot API 10.5 client: 194 documented methods, 442 model types, source-generated JSON, trim and Native AOT clean |
+| `cnet.botapi` | Standalone Bot API 10.5 client: 194 documented methods, source-generated JSON, trim and Native AOT clean; also exposes the generated typed API over any `IBotTransport` |
+| `cnet.contracts` | `IBotTransport` and the model set (442 types); no dependencies |
 | `cnet.telegrambot` | Adapter that runs the runtime on that engine through `UseCnetTransport()` |
+| `cnet.scheduling` | `IScheduledJob` on a hosted service: `Every` and `DailyAt` |
 
 ```csharp
 builder.Services.AddCnet(options => options.BotToken = token).UseCnetTransport();
 ```
 
-The engine route is the one that publishes for Native AOT; the adapter that bridges Telegram.Bot's
-model set is not AOT-supported and says so when you try.
+The engine route is the one that publishes for Native AOT with no warnings. The adapter's own code is
+AOT-clean too, but it hands results to Telegram.Bot's models, whose polymorphic converters use
+reflection — so an AOT build that touches those models still reports warnings from that assembly.
 
 ## Highlights
 

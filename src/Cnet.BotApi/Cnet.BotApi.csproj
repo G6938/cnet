@@ -1,12 +1,21 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>cnet.BotApi</PackageId>
+    <PackageId>cnet.botapi</PackageId>
     <Title>cnet Bot API client</Title>
-    <Description>Standalone Telegram Bot API 10.5 client: 194 documented methods and 442 model types generated from one checked-in schema, source-generated JSON, trim and Native AOT clean, with no dependency on Telegram.Bot.</Description>
+    <Description>Standalone Telegram Bot API 10.5 client: 194 documented methods generated from one checked-in schema, source-generated JSON, trim and Native AOT clean, with no dependency on Telegram.Bot.</Description>
     <PackageIcon>logo.png</PackageIcon>
     <PackageTags>telegram;bot;telegram-bot;bot-api;api-client;aot</PackageTags>
     <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Cnet.Contracts\Cnet.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Cnet.Contracts" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="../../samples/StandaloneBotApi/README.md" Pack="true" PackagePath="README.md" />
     <None Include="../../assets/logo.png" Pack="true" PackagePath="" />

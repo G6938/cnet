@@ -11,6 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Cnet.Contracts\Cnet.Contracts.csproj" />
     <ProjectReference Include="..\Cnet.BotApi\Cnet.BotApi.csproj" />
     <ProjectReference Include="..\Cnet\Cnet.csproj" />
   </ItemGroup>
@@ -22,6 +23,10 @@
   <ItemGroup>
     <None Include="..\..\docs\PACKAGE_README.md" Pack="true" PackagePath="README.md" />
     <None Include="..\..\assets\logo.png" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Cnet.Contracts" />
   </ItemGroup>
 
 </Project>

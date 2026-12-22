@@ -23,7 +23,9 @@ jobs:
       - name: Pack
         run: |
           dotnet pack src/Cnet/Cnet.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Contracts/Cnet.Contracts.csproj --configuration Release --output artifacts
           dotnet pack src/Cnet.BotApi/Cnet.BotApi.csproj --configuration Release --output artifacts
+          dotnet pack src/Cnet.Scheduling/Cnet.Scheduling.csproj --configuration Release --output artifacts
           dotnet pack src/Cnet.TelegramBot/Cnet.TelegramBot.csproj --configuration Release --output artifacts
           dotnet pack src/Cnet.AspNetCore/Cnet.AspNetCore.csproj --configuration Release --output artifacts
           dotnet pack src/Cnet.Redis/Cnet.Redis.csproj --configuration Release --output artifacts
@@ -58,3 +60,4 @@ jobs:
         with:
           files: artifacts/*.nupkg
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

@@ -52,23 +52,6 @@ public sealed partial class BotClient
             cancellationToken);
     }
 }
-
-/// <summary>One album item. <paramref name="Type"/> is the Bot API kind: <c>photo</c>, <c>video</c>, <c>document</c> or <c>audio</c>.</summary>
-public sealed record BotInputMedia(string Type, string Media, string? Caption = null, string? ParseMode = null)
-{
-    public static BotInputMedia Photo(string media, string? caption = null, string? parseMode = null)
-        => new("photo", media, caption, parseMode);
-
-    public static BotInputMedia Video(string media, string? caption = null, string? parseMode = null)
-        => new("video", media, caption, parseMode);
-
-    public static BotInputMedia Document(string media, string? caption = null, string? parseMode = null)
-        => new("document", media, caption, parseMode);
-
-    public static BotInputMedia Audio(string media, string? caption = null, string? parseMode = null)
-        => new("audio", media, caption, parseMode);
-}
-
 internal sealed record EditMessageReplyMarkupRequest(BotChatId ChatId, int MessageId)
 {
     public BotReplyMarkup? ReplyMarkup { get; init; }

@@ -10,6 +10,22 @@ namespace Cnet.Tests;
 public sealed class CnetClientTests
 {
     [Fact]
+    public async Task TheModerationAliasesSendTheirDocumentedCalls()
+    {
+        var bot = new FakeBotClient { Responder = request => request switch { _ => true } };
+        var client = new CnetClient(
+            bot,
+            new NoopThrottle(),
+            Options.Create(new CnetOptions { EnableOutboundThrottle = false }));
+
+        await client.UnpinAsync(100, 53);
+        await client.UnbanAsync(100, 7);
+
+        Assert.Contains(bot.Requests, request => request is UnpinChatMessageRequest unpin && unpin.MessageId == 53 && unpin.ChatId!.ToString() == "100");
+        Assert.Contains(bot.Requests, request => request is UnbanChatMemberRequest unban && unban.UserId == 7 && unban.ChatId!.ToString() == "100");
+    }
+
+    [Fact]
     public async Task GetMeRecoversAfterFailure()
     {
         var bot = new FakeBotClient();

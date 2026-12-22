@@ -8,7 +8,7 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace Cnet.BotApi;
 
-public sealed partial class BotClient
+public sealed partial class BotClient : IBotTransport
 {
     private readonly HttpClient _http;
     private readonly string _token;
@@ -35,6 +35,9 @@ public sealed partial class BotClient
     /// Parsing a URI is not free and the set of method names is fixed, so each endpoint URI is built
     /// once. This is the single biggest per-call cost the engine had over Telegram.Bot.
     /// </summary>
+    /// <summary>A base URI other than api.telegram.org is exactly what a self-hosted server needs.</summary>
+    public bool SupportsLocalServer => true;
+
     private Uri MethodUri(string method)
         => _methodUris.TryGetValue(method, out var uri)
             ? uri
@@ -155,117 +158,6 @@ public sealed class BotApiException(int errorCode, string? description, int? ret
     /// <summary>The new chat id, present when a group was upgraded to a supergroup.</summary>
     public long? MigrateToChatId { get; } = migrateToChatId;
 }
-
-/// <summary>A Telegram user. Fields cnet's runtime does not need are preserved in
-/// <see cref="BotMessage.AdditionalData"/> rather than modelled here.</summary>
-public sealed record BotUser(long Id, bool IsBot, string FirstName, string? Username = null)
-{
-    public string? LastName { get; init; }
-
-    public string? LanguageCode { get; init; }
-
-    /// <summary>Null when Telegram did not send the flag, which is not the same as <c>false</c>.</summary>
-    public bool? IsPremium { get; init; }
-
-    public bool? AddedToAttachmentMenu { get; init; }
-}
-
-/// <summary>A chat a message can arrive in.</summary>
-public sealed record BotChat(long Id, string Type)
-{
-    public string? Title { get; init; }
-
-    public string? Username { get; init; }
-
-    public string? FirstName { get; init; }
-
-    /// <summary>A forum supergroup routes messages by <c>message_thread_id</c>.</summary>
-    public bool? IsForum { get; init; }
-
-    public bool? IsDirectMessages { get; init; }
-
-    public bool? HasPrivateForwards { get; init; }
-
-    public bool? HasRestrictedVoiceAndVideoMessages { get; init; }
-
-    public bool? JoinToSendMessages { get; init; }
-
-    public bool? JoinByRequest { get; init; }
-
-    public bool? CanSendPaidMedia { get; init; }
-
-    public bool? HasAggressiveAntiSpamEnabled { get; init; }
-
-    public bool? HasHiddenMembers { get; init; }
-
-    public bool? HasProtectedContent { get; init; }
-
-    public bool? HasVisibleHistory { get; init; }
-
-    public bool? CanSetStickerSet { get; init; }
-}
-
-public sealed class BotMessage
-{
-    public int MessageId { get; set; }
-
-    /// <summary>Unix seconds, exactly as the Bot API sends it.</summary>
-    public long Date { get; set; }
-
-    public BotChat Chat { get; set; } = null!;
-
-    public string? Text { get; set; }
-
-    public string? Caption { get; set; }
-
-    public BotUser? From { get; set; }
-
-    /// <summary>Set for every part of an album.</summary>
-    public string? MediaGroupId { get; set; }
-
-    /// <summary>Set when the message belongs to a forum topic; it is the thread a reply must carry.</summary>
-    public bool? IsTopicMessage { get; set; }
-
-    public bool? IsAutomaticForward { get; set; }
-
-    public bool? HasProtectedContent { get; set; }
-
-    public bool? IsFromOffline { get; set; }
-
-    public bool? IsPaidPost { get; set; }
-
-    public bool? ShowCaptionAboveMedia { get; set; }
-
-    public bool? HasMediaSpoiler { get; set; }
-
-    /// <summary>Service messages Telegram sends instead of text; they carry no content.</summary>
-    public bool? DeleteChatPhoto { get; set; }
-
-    public bool? GroupChatCreated { get; set; }
-
-    public bool? SupergroupChatCreated { get; set; }
-
-    public bool? ChannelChatCreated { get; set; }
-
-    /// <summary>Fields the contract does not model, kept so nothing is lost on a round trip.</summary>
-    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
-}
-
-public sealed class BotUpdate
-{
-    public int UpdateId { get; set; }
-
-    public BotMessage? Message { get; set; }
-
-    public BotMessage? EditedMessage { get; set; }
-
-    public BotCallbackQuery? CallbackQuery { get; set; }
-
-    /// <summary>Update types cnet does not route yet (reactions, payments, …), kept verbatim.</summary>
-    [JsonExtensionData] public Dictionary<string, JsonElement>? AdditionalData { get; set; }
-}
-
-public sealed record BotCallbackQuery(string Id, BotUser From, string ChatInstance, string? Data = null, BotMessage? Message = null);
 internal sealed record EmptyRequest;
 internal sealed record SendMessageRequest(BotChatId ChatId, string Text)
 {

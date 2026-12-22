@@ -32,6 +32,7 @@
 - [Keyboards](#keyboards)
 - [Sessions and multi-step forms (FSM)](#sessions-and-multi-step-forms-fsm)
 - [Albums (media groups)](#albums-media-groups)
+- [Scheduled jobs](#scheduled-jobs)
 - [Middleware](#middleware)
 - [Rate limiting and flood control](#rate-limiting-and-flood-control)
 - [Error handling](#error-handling)
@@ -44,6 +45,7 @@
 - [Tracing](#tracing)
 - [Performance](#performance)
 - [Testing](#testing)
+- [Release path](#release-path)
 - [Configuration reference](#configuration-reference)
 - [Contributing](#contributing)
 - [License](#license)
@@ -68,10 +70,12 @@ cnet is built around three ideas:
 | Package | Purpose |
 |---|---|
 | `cnet` | Core toolkit: client, routing, pipeline, sessions, polling |
-| `cnet.botapi` | Standalone Bot API 10.5 client: 194 methods, 442 types, AOT clean |
+| `cnet.contracts` | `IBotTransport` plus the model set: 416 generated types and the update/message/chat/user shapes |
+| `cnet.botapi` | Standalone Bot API 10.5 client: 194 methods, source-generated JSON, AOT clean |
 | `cnet.telegrambot` | Runs the runtime on the engine instead of Telegram.Bot |
 | `cnet.aspnetcore` | ASP.NET Core webhook endpoint |
 | `cnet.redis` | Durable queue, distributed replay guard, shared sessions |
+| `cnet.scheduling` | Periodic and daily jobs on one hosted service |
 | `cnet.metrics` | OpenTelemetry-compatible metrics |
 | `cnet.testing` | Test harness: drive handlers with a fake client |
 
@@ -278,6 +282,38 @@ services.AddCnet(o => o.BotToken = token)
     })
     .UsePolling();
 ```
+
+## Scheduled jobs
+
+Periodic work — a daily digest, a cache refresh, a cleanup — is a job plus a
+schedule, not a `Timer` in `Program.cs`:
+
+```csharp
+services.AddCnetScheduling();
+
+services.AddJob<CleanupJob>(JobSchedule.DailyAt(new TimeOnly(3, 30)));
+
+public sealed class CleanupJob(CnetClient client) : IScheduledJob
+{
+    public Task RunAsync(CancellationToken cancellationToken)
+        => client.DeleteMessageAsync(chatId, messageId, cancellationToken);
+}
+```
+
+The schedule is computed in UTC, a job's services are resolved per run so it can
+take scoped dependencies, a failure is logged and counted without moving the next
+run, and a job still running is never started a second time.
+
+What happens around failure is explicit, because it is what production actually hits:
+
+| Situation | Behaviour |
+|---|---|
+| Process was down for several slots | `MisfirePolicy`: `Skip` (default), `RunOnce`, or `CatchUp` bounded by `MaxCatchUpRuns` |
+| Interval semantics | `JobTiming.FixedRate` keeps the beat, `JobTiming.FixedDelay` waits for the run to finish |
+| Host is stopping | `ShutdownTimeout` waits for running jobs, then cancels them through their token |
+| A run hangs | `JobTimeout` cancels it cooperatively; the failure is logged and counted |
+| Several replicas | Register an `IScheduledJobLock`; the default is in-process, so one instance runs each slot |
+| Clock changes | Intervals are computed in UTC, timeouts by the monotonic clock |
 
 ## Middleware
 
@@ -597,6 +633,18 @@ A complete runnable example lives in
 | `AlbumFlushDelayMilliseconds` | 1500 | How long to buffer a media group. |
 | `AllowedUpdates` | all | Update types to receive. |
 | `DropPendingUpdates` | false | Discard backlog on startup. |
+
+## Release path
+
+Three releases, each shippable on its own:
+
+| Release | What it means for you | State |
+|---|---|---|
+| **1.9 — Independent Engine Foundation** | `cnet.contracts`, `cnet.botapi` and `cnet.scheduling` stand alone; a generated typed API sits over any `IBotTransport`; the runtime keeps running on Telegram.Bot by default. | Feature complete, awaiting final review |
+| **2.0 — Fully Independent Runtime** | The runtime's handler-facing types move to `cnet.contracts` and sending goes through the transport contract, so `cnet` no longer depends on Telegram.Bot. The adapter becomes optional compatibility. | Planned — 80 public members over 18 types |
+| **2.1 — Production Hardening** | Distributed scheduling, observability for scheduler and transport, and multi-hour soak testing at realistic rates. | Planned |
+
+Details, exit criteria and the open items: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Contributing
 
