@@ -1,4 +1,5 @@
 using Cnet.BotApi;
+using Cnet.Contracts;
 using Telegram.Bot;
 using Telegram.Bot.Args;
 using Telegram.Bot.Exceptions;
@@ -21,7 +22,7 @@ namespace Cnet.TelegramBot;
 public sealed class TelegramBotAdapter(
     BotClient client,
     ILogger<TelegramBotAdapter>? logger = null,
-    IUnmappedUpdateSink? unmappedSink = null) : ITelegramBotClient
+    IUnmappedUpdateSink? unmappedSink = null) : ITelegramBotClient, IBotTransport
 {
     private readonly BotClient _client = client ?? throw new ArgumentNullException(nameof(client));
 
@@ -35,6 +36,35 @@ public sealed class TelegramBotAdapter(
     public UnmappedUpdateKind UnmappedUpdates { get; set; } = UnmappedUpdateKind.Throw;
 
     public bool LocalBotServer => false;
+
+    /// <summary>
+    /// How much of a message the adapter carries into Telegram.Bot's model. <c>Full</c> (the default)
+    /// re-reads the whole payload, so <c>photo</c>, <c>entities</c> and replies reach a handler;
+    /// <c>Fast</c> copies only the fields the runtime routes on and measured within noise of it, and is
+    /// there for deployments that would rather not spend the round trip.
+    /// </summary>
+    public AdapterModelFidelity ModelFidelity { get; set; } = AdapterModelFidelity.Full;
+
+    /// <summary>
+    /// The engine underneath, exposed as the transport contract, so a caller that wants the raw wire
+    /// does not have to reach past the adapter to find it.
+    /// </summary>
+    Task<JsonElement> IBotTransport.SendRawAsync(string method, JsonElement? parameters, CancellationToken cancellationToken)
+        => _client.SendRawAsync(method, parameters, cancellationToken);
+
+    Task<JsonElement> IBotTransport.SendStreamAsync(
+        string method,
+        string fileField,
+        JsonElement? parameters,
+        Stream content,
+        string fileName,
+        CancellationToken cancellationToken)
+        => _client.SendStreamAsync(method, fileField, parameters, content, fileName, cancellationToken);
+
+    Task IBotTransport.DownloadFileAsync(string filePath, Stream destination, CancellationToken cancellationToken)
+        => _client.DownloadFileAsync(filePath, destination, cancellationToken);
+
+    bool IBotTransport.SupportsLocalServer => _client.SupportsLocalServer;
 
     /// <summary>
     /// Telegram's own id for this bot, learned from the first <c>getMe</c> the adapter makes. It is
@@ -398,20 +428,19 @@ public sealed class TelegramBotAdapter(
         {
             try
             {
-                mapped.Add(update.ToTelegram());
+                mapped.Add(update.ToTelegram(ModelFidelity));
             }
             catch (NotSupportedException exception) when (UnmappedUpdates == UnmappedUpdateKind.Skip)
             {
-                // A running bot must not lose its whole poll because of one unsupported kind. The
-                // update goes to the sink when one is registered, so it can be processed later; the
-                // log always names it, so a missing sink is visible instead of silent.
+                // Refuse the batch unless the sink accepts the unsupported update.
                 var kind = update.UnmappedKind() ?? "unknown";
                 _logger?.UnmappedUpdate(update.UpdateId, exception.Message);
 
                 if (unmappedSink is null)
                 {
                     _logger?.UnmappedUpdateNoSink(update.UpdateId, kind);
-                    continue;
+                    throw new InvalidOperationException(
+                        $"Cannot skip update {update.UpdateId} ({kind}) without an IUnmappedUpdateSink.", exception);
                 }
 
                 // The sink is the update's only chance of being processed, so a failed write fails the
@@ -790,16 +819,16 @@ public sealed class TelegramBotAdapter(
     /// hand-written mapping per method — but a request that carries an upload cannot be serialised,
     /// so it is refused rather than sent without the file.
     /// </summary>
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode(RawPathReason)]
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode(RawPathReason)]
     private async Task<TResponse> ForwardRawAsync<TResponse>(IRequest request, CancellationToken cancellationToken)
     {
-        if (CarriesUpload(request, depth: 0))
+        if (MayCarryUpload(request.GetType(), depth: 0))
         {
             throw Unsupported(request);
         }
 
-        var payload = JsonSerializer.SerializeToElement(request, request.GetType(), JsonBotAPI.Options);
+        // Source-generated metadata, not reflection: Telegram.Bot's own context describes every request
+        // type it defines, so this stays valid when compiled for Native AOT.
+        var payload = JsonSerializer.SerializeToElement(request, SerializerInfo(request));
         if (payload.ValueKind is not JsonValueKind.Object)
         {
             throw Unsupported(request);
@@ -817,66 +846,74 @@ public sealed class TelegramBotAdapter(
     }
 
     /// <summary>
-    /// A request that carries a local file cannot be expressed as JSON, so it must go through one of
-    /// the explicit mappings above. Walking the object graph is the only reliable test: a serialised
-    /// upload looks like an ordinary string.
+    /// A request that can carry a local file cannot be expressed as JSON, so it must go through one of
+    /// the explicit mappings above. The test walks <em>metadata</em> — the property types Telegram.Bot's
+    /// own <see cref="JsonBotSerializerContext"/> describes — instead of reflecting over the object, so
+    /// it stays valid in a Native AOT build where there is no member reflection to walk.
     /// </summary>
-    private const string RawPathReason =
-        "The adapter forwards a request whose type Telegram.Bot knows only at run time, so it serialises " +
-        "and binds by reflection. Compiled for Native AOT it can fail; the engine (Cnet.BotApi) is the " +
-        "AOT-supported path.";
-
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode(RawPathReason)]
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode(RawPathReason)]
-    private static bool CarriesUpload(object? value, int depth)
+    private static bool MayCarryUpload(Type type, int depth)
     {
-        if (value is null || depth > 3)
+        if (depth > 3 || type.IsPrimitive || type.IsEnum || type == typeof(string))
         {
             return false;
         }
 
-        if (value is InputFile)
+        if (typeof(InputFile).IsAssignableFrom(type))
         {
             return true;
         }
 
-        if (value is System.Collections.IEnumerable items and not string)
+        var element = Nullable.GetUnderlyingType(type) ?? type;
+        if (element.IsArray && element.GetElementType() is { } item)
         {
-            foreach (var item in items)
-            {
-                if (CarriesUpload(item, depth + 1))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return MayCarryUpload(item, depth + 1);
         }
 
-        var type = value.GetType();
-        if (type.IsPrimitive || value is string || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
+        var sequence = SequenceElement(element);
+        if (sequence is not null)
+        {
+            return MayCarryUpload(sequence, depth + 1);
+        }
+
+        if (element.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
         {
             return false;
         }
 
-        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
-        {
-            if (property.GetIndexParameters().Length != 0)
-            {
-                continue;
-            }
+        var info = JsonBotSerializerContext.Default.GetTypeInfo(element);
+        return info is not null && info.Properties.Any(property => MayCarryUpload(property.PropertyType, depth + 1));
+    }
 
-            if (property.PropertyType == typeof(InputFile) || CarriesUpload(property.GetValue(value), depth + 1))
-            {
-                return true;
-            }
+    private static Type? SequenceElement(Type type)
+    {
+        if (!type.IsGenericType)
+        {
+            return null;
         }
 
-        return false;
+        var definition = type.GetGenericTypeDefinition();
+        return definition == typeof(IEnumerable<>) || definition == typeof(IReadOnlyList<>)
+            ? type.GetGenericArguments()[0]
+            : null;
     }
 
     private static TResponse DeserializeResult<TResponse>(string json)
-        => JsonSerializer.Deserialize<TResponse>(json, JsonBotAPI.Options)!;
+    {
+        var info = JsonBotSerializerContext.Default.GetTypeInfo(typeof(TResponse))
+            ?? throw new NotSupportedException(
+                $"'{typeof(TResponse).Name}' has no JSON metadata in Telegram.Bot's context, so the raw path cannot bind it.");
+
+        return (TResponse)JsonSerializer.Deserialize(json, info)!;
+    }
+
+    /// <summary>
+    /// The JSON metadata Telegram.Bot ships for its own request types. Anything outside that set cannot
+    /// travel the raw path at all, and says so instead of failing inside a serializer.
+    /// </summary>
+    private static System.Text.Json.Serialization.Metadata.JsonTypeInfo SerializerInfo(IRequest request)
+        => JsonBotSerializerContext.Default.GetTypeInfo(request.GetType())
+            ?? throw new NotSupportedException(
+                $"'{request.GetType().Name}' has no JSON metadata in Telegram.Bot's context, so the raw path cannot serialise it.");
 
     private static NotSupportedException Unsupported(IRequest request)
         => new($"'{request.MethodName}' carries a local file, which the raw path cannot serialise. Add an explicit mapping for it in TelegramBotAdapter with a fixture, the way the media sends are mapped.");
@@ -888,18 +925,18 @@ public enum UnmappedUpdateKind
     /// <summary>Refuse the update; the caller sees <see cref="NotSupportedException"/>.</summary>
     Throw = 0,
 
-    /// <summary>Log the kind and continue with the other updates in the batch.</summary>
+    /// <summary>Store the update in the registered sink and continue the batch.</summary>
     Skip = 1,
 }
 
 internal static partial class TelegramBotAdapterLog
 {
-    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Skipping update {UpdateId}: {Reason}")]
+    [LoggerMessage(EventId = 1, Level = LogLevel.Warning, Message = "Update {UpdateId} cannot be mapped: {Reason}")]
     internal static partial void UnmappedUpdate(this ILogger logger, int updateId, string reason);
 
     [LoggerMessage(EventId = 2, Level = LogLevel.Error, Message = "The unmapped-update sink failed for update {UpdateId}; the poll is refused so the update is not lost")]
     internal static partial void UnmappedUpdateSinkFailed(this ILogger logger, Exception exception, int updateId);
 
-    [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Update {UpdateId} has unmapped kind {Kind} and no IUnmappedUpdateSink is registered; it is dropped after this line")]
+    [LoggerMessage(EventId = 3, Level = LogLevel.Error, Message = "Update {UpdateId} has unmapped kind {Kind} and no IUnmappedUpdateSink is registered; polling will be retried")]
     internal static partial void UnmappedUpdateNoSink(this ILogger logger, int updateId, string kind);
 }

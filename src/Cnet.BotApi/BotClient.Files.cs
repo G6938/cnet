@@ -47,8 +47,6 @@ public sealed partial class BotClient
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 }
-
-public sealed record BotFile(string FileId, string FileUniqueId, long? FileSize, string? FilePath);
 internal sealed record GetFileRequest(string FileId);
 
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

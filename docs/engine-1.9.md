@@ -146,7 +146,7 @@ a runtime-shaped bot rather than a demo.
 
 Order for the rest, each step ending green:
 
-1. ~~**Transport contract** (`IBotTransport`, `IBotRequest<TResponse>`)~~ — **done differently, on
+1. ~~**Transport contract** (`IBotTransport`, `IBotRequest<TResponse>`)~~ — **shipped in `Cnet.Contracts` as `IBotTransport` (`SendRawAsync`, `DownloadFileAsync`, `SupportsLocalServer`); the per-request `IBotRequest<TResponse>` writer was not needed**, **done differently, on
    purpose.** The fake that matters is an `HttpMessageHandler`: faking at the HTTP boundary keeps
    serialization, URL building and error mapping inside the test, which is where the bugs were. A
    transport interface would have moved those out of reach. `RecordingHttpHandler` is the fake, and

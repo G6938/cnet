@@ -9,9 +9,10 @@ Measured against the checked-in Bot API 10.5 snapshot from core.telegram.org (`s
 | Typed parameters and results | **997 + 1 992** | 997 parameters, 1 992 fields, 4 `JsonElement` (rich-message unions only) | 0 |
 | Public members pinned to Telegram.Bot in shipping packages | — | 80 (18 types) | must be re-homed |
 
-`Cnet.BotApi` is currently ~700 lines across six files and does not yet ship a source-generated
-`JsonSerializerContext`; the tree also contains an unfinished `Cnet.Compiler` with a single
-`CommandGenerator.cs`.
+The gap table above is the *planning* state. Since then: `Cnet.BotApi` ships a source-generated
+`JsonSerializerContext`, models live in `Cnet.Contracts`, and the 194th method was generated after the
+generator learned to skip handwritten `Stream` overloads. What remains is the last row — the 80 public
+members still pinned to Telegram.Bot, which is the 2.0 migration in [ROADMAP.md](ROADMAP.md).
 
 ## Item 1 — schema generator and full coverage
 

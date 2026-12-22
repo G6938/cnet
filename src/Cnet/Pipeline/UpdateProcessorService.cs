@@ -17,6 +17,17 @@ public sealed partial class UpdateProcessorService(
     LazyUpdateScopes? lazyScopes = null,
     IDeadLetterSink? deadLetters = null) : BackgroundService
 {
+    /// <summary>Kept for callers built against 1.8, where there was no dead-letter sink.</summary>
+    public UpdateProcessorService(
+        IUpdateChannel channel,
+        IServiceScopeFactory scopeFactory,
+        IOptions<CnetOptions> options,
+        ILogger<UpdateProcessorService> logger,
+        LazyUpdateScopes? lazyScopes)
+        : this(channel, scopeFactory, options, logger, lazyScopes, null)
+    {
+    }
+
     private readonly ConcurrentDictionary<int, int> _attempts = new();
 
     private int MaxAttempts => Math.Max(1, options.Value.MaxUpdateAttempts);

@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/Cnet.Contracts/Cnet.Contracts.csproj" />
     <ProjectReference Include="../../src/Cnet.BotApi/Cnet.BotApi.csproj" />
     <ProjectReference Include="../../src/Cnet.TelegramBot/Cnet.TelegramBot.csproj" />
     <ProjectReference Include="../../src/Cnet.Compiler/Cnet.Compiler.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -14,6 +15,7 @@
     <ProjectReference Include="..\..\src\Cnet.AspNetCore\Cnet.AspNetCore.csproj" />
     <ProjectReference Include="..\..\src\Cnet.Redis\Cnet.Redis.csproj" />
     <ProjectReference Include="..\..\src\Cnet.Testing\Cnet.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Cnet.Scheduling\Cnet.Scheduling.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,6 +33,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="Xunit.SkippableFact" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Cnet.Contracts" />
   </ItemGroup>
 
 </Project>

@@ -1,5 +1,7 @@
 using System.Text.Json;
+using System.Collections.Frozen;
 using Cnet.BotApi;
+using Cnet.Contracts;
 using Telegram.Bot.Types;
 using Telegram.Bot.Types.Enums;
 using Telegram.Bot.Types.Payments;
@@ -80,6 +82,65 @@ public static class TelegramModelMapper
         };
     }
 
+    /// <summary>A chat as Telegram.Bot's model, extension data included.</summary>
+    public static Chat ToTelegramFull(this BotChat chat)
+    {
+        ArgumentNullException.ThrowIfNull(chat);
+
+        return DeserializeTelegram<Chat>(
+            JsonSerializer.SerializeToElement(chat, BotModelJsonContext.Default.BotChat),
+            "chat");
+    }
+
+    /// <summary>A user as Telegram.Bot's model, every field Telegram sent.</summary>
+    public static User ToTelegramFull(this BotUser user)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+
+        return DeserializeTelegram<User>(
+            JsonSerializer.SerializeToElement(user, BotModelJsonContext.Default.BotUser),
+            "user");
+    }
+
+    /// <summary>
+    /// A message as Telegram.Bot's model, carrying every field the payload had — including the ones in
+    /// the message's extension data, such as <c>photo</c>, <c>entities</c> and <c>reply_to_message</c>.
+    /// It costs a JSON round trip per message, which is why <see cref="AdapterModelFidelity.Fast"/>
+    /// stays the default.
+    /// </summary>
+    public static Message ToTelegramFull(this BotMessage message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        return DeserializeTelegram<Message>(
+            JsonSerializer.SerializeToElement(message, BotModelJsonContext.Default.BotMessage),
+            "message");
+    }
+
+    /// <summary>
+    /// Telegram sends the same handful of chat type strings in every update, so they are parsed once.
+    /// </summary>
+    private static readonly FrozenDictionary<string, ChatType> ChatTypes =
+        Enum.GetValues<ChatType>().ToFrozenDictionary(type => type.ToString().ToLowerInvariant(), StringComparer.Ordinal);
+
+    /// <summary>A chat as Telegram.Bot's model, from the fields the runtime routes on.</summary>
+    public static Chat ToTelegram(this BotChat chat)
+    {
+        ArgumentNullException.ThrowIfNull(chat);
+
+        return new Chat
+        {
+            Id = chat.Id,
+            Type = ChatTypes.TryGetValue(chat.Type, out var type)
+                ? type
+                : throw new NotSupportedException($"Unknown chat type '{chat.Type}'."),
+            Title = chat.Title,
+            Username = chat.Username,
+            FirstName = chat.FirstName,
+        };
+    }
+
+    /// <summary>A user as Telegram.Bot's model, from the fields the runtime routes on.</summary>
     public static User ToTelegram(this BotUser user)
     {
         ArgumentNullException.ThrowIfNull(user);
@@ -95,22 +156,7 @@ public static class TelegramModelMapper
         };
     }
 
-    public static Chat ToTelegram(this BotChat chat)
-    {
-        ArgumentNullException.ThrowIfNull(chat);
-
-        return new Chat
-        {
-            Id = chat.Id,
-            Type = Enum.TryParse<ChatType>(chat.Type, ignoreCase: true, out var type)
-                ? type
-                : throw new NotSupportedException($"Unknown chat type '{chat.Type}'."),
-            Title = chat.Title,
-            Username = chat.Username,
-            FirstName = chat.FirstName,
-        };
-    }
-
+    /// <summary>A message as Telegram.Bot's model, from the fields the runtime routes on.</summary>
     public static Message ToTelegram(this BotMessage message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -127,6 +173,7 @@ public static class TelegramModelMapper
         };
     }
 
+    /// <summary>A callback query as Telegram.Bot's model.</summary>
     public static CallbackQuery ToTelegram(this BotCallbackQuery query)
     {
         ArgumentNullException.ThrowIfNull(query);
@@ -139,6 +186,15 @@ public static class TelegramModelMapper
             Data = query.Data,
             Message = query.Message?.ToTelegram(),
         };
+    }
+
+    private static CallbackQuery ToTelegramFull(this BotCallbackQuery query)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        return DeserializeTelegram<CallbackQuery>(
+            JsonSerializer.SerializeToElement(query, BotModelJsonContext.Default.BotCallbackQuery),
+            "callback_query");
     }
 
     /// <summary>
@@ -209,16 +265,23 @@ public static class TelegramModelMapper
         return null;
     }
 
-    public static Update ToTelegram(this BotUpdate update)
+    /// <summary>
+    /// Converts an engine update into Telegram.Bot's model. <paramref name="fidelity"/> decides how
+    /// much of a modelled message survives: <see cref="AdapterModelFidelity.Fast"/> copies the fields
+    /// the runtime routes on, <see cref="AdapterModelFidelity.Full"/> re-reads the whole payload so a
+    /// handler sees every field Telegram sent.
+    /// </summary>
+    public static Update ToTelegram(this BotUpdate update, AdapterModelFidelity fidelity = AdapterModelFidelity.Fast)
     {
         ArgumentNullException.ThrowIfNull(update);
 
+        var full = fidelity == AdapterModelFidelity.Full;
         var result = new Update
         {
             Id = update.UpdateId,
-            Message = update.Message?.ToTelegram(),
-            EditedMessage = update.EditedMessage?.ToTelegram(),
-            CallbackQuery = update.CallbackQuery?.ToTelegram(),
+            Message = full ? update.Message?.ToTelegramFull() : update.Message?.ToTelegram(),
+            EditedMessage = full ? update.EditedMessage?.ToTelegramFull() : update.EditedMessage?.ToTelegram(),
+            CallbackQuery = full ? update.CallbackQuery?.ToTelegramFull() : update.CallbackQuery?.ToTelegram(),
         };
 
         if (update.AdditionalData is not { Count: > 0 } extra)
@@ -241,12 +304,36 @@ public static class TelegramModelMapper
         return result;
     }
 
+    private static T DeserializeTelegram<T>(ReadOnlySpan<byte> utf8, string kind)
+    {
+        try
+        {
+            var info = JsonBotSerializerContext.Default.GetTypeInfo(typeof(T))
+                ?? throw new NotSupportedException(
+                    $"Telegram.Bot's context has no metadata for '{typeof(T).Name}', so the '{kind}' update cannot be bound.");
+
+            return (T)(System.Text.Json.JsonSerializer.Deserialize(utf8, info)
+                ?? throw new NotSupportedException($"The '{kind}' update deserialized to null."));
+        }
+        catch (System.Text.Json.JsonException exception)
+        {
+            throw new NotSupportedException(
+                $"The '{kind}' update cannot be converted to Telegram.Bot's model; add a mapping in TelegramModelMapper.ToTelegram.", exception);
+        }
+    }
+
     private static T DeserializeTelegram<T>(System.Text.Json.JsonElement value, string kind)
     {
         try
         {
-            return System.Text.Json.JsonSerializer.Deserialize<T>(value.GetRawText(), JsonBotAPI.Options)
-                ?? throw new NotSupportedException($"The '{kind}' update deserialized to null.");
+            // Telegram.Bot's own context carries the metadata for every type it defines, so this binds
+            // without reflection and stays valid in a Native AOT build.
+            var info = JsonBotSerializerContext.Default.GetTypeInfo(typeof(T))
+                ?? throw new NotSupportedException(
+                    $"Telegram.Bot's context has no metadata for '{typeof(T).Name}', so the '{kind}' update cannot be bound.");
+
+            return (T)(System.Text.Json.JsonSerializer.Deserialize(value.GetRawText(), info)
+                ?? throw new NotSupportedException($"The '{kind}' update deserialized to null."));
         }
         catch (System.Text.Json.JsonException exception)
         {

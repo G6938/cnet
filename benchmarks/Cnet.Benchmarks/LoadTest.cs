@@ -29,6 +29,12 @@ internal static class LoadTest
         var completed = 0;
         var failures = 0;
         var http = args.Length > 4 && args[4] == "--http";
+        if (args.Contains("--raw", StringComparer.Ordinal))
+        {
+            await RawFloor.RunAsync(count, workers).ConfigureAwait(false);
+            return;
+        }
+
         var engine = args.Contains("--engine", StringComparer.Ordinal);
         await using var api = http ? await StartLocalApiAsync().ConfigureAwait(false) : null;
         var services = new ServiceCollection();
@@ -57,7 +63,10 @@ internal static class LoadTest
         {
             // Cnet.TelegramBot is not a package dependency of the benchmarks; the engine is reached
             // through the same seam the runtime uses.
-            cnet.UseCnetTransport(http ? null : new HttpClient(new NullHandler()));
+            var fast = args.Contains("--fast", StringComparer.Ordinal);
+            cnet.UseCnetTransport(
+                fast ? Cnet.TelegramBot.AdapterModelFidelity.Fast : Cnet.TelegramBot.AdapterModelFidelity.Full,
+                http ? null : new HttpClient(new NullHandler()));
         }
         else if (!http)
         {
@@ -102,7 +111,7 @@ internal static class LoadTest
 
         Array.Sort(times);
         double Ms(double percentile) => times[(int)Math.Ceiling(count * percentile) - 1] * 1000d / Stopwatch.Frequency;
-        Console.WriteLine(FormattableString.Invariant($"engine={engine} http={http} updates={completed} workers={workers} chats={chats} FIFO_errors={failures} seconds={elapsed.TotalSeconds:F3} updates/s={count / elapsed.TotalSeconds:F0} p50_ms={Ms(.50):F3} p95_ms={Ms(.95):F3} p99_ms={Ms(.99):F3} start_RSS_MiB={startRam / 1048576d:F1} sampled_peak_RSS_MiB={peak / 1048576d:F1}"));
+        Console.WriteLine(FormattableString.Invariant($"engine={engine} fast={args.Contains("--fast", StringComparer.Ordinal)} http={http} updates={completed} workers={workers} chats={chats} FIFO_errors={failures} seconds={elapsed.TotalSeconds:F3} updates/s={count / elapsed.TotalSeconds:F0} p50_ms={Ms(.50):F3} p95_ms={Ms(.95):F3} p99_ms={Ms(.99):F3} start_RSS_MiB={startRam / 1048576d:F1} sampled_peak_RSS_MiB={peak / 1048576d:F1}"));
     }
 
     /// <summary>Serves every request without touching the network, for the engine path without --http.</summary>

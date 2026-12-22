@@ -34,6 +34,26 @@ public sealed class AdapterUpdateMappingTests
     ];
 
     /// <summary>
+    /// A message's own arrays survive the mapping: an album part keeps its photo sizes, and inline
+    /// formatting keeps its entities, so a handler that inspects either does not see an empty list.
+    /// </summary>
+    [Fact]
+    public void AMessagesNestedArraysSurviveTheMapping()
+    {
+        var update = Engine("message", """
+            {"message_id":6,"date":7,"chat":{"id":1,"type":"private"},
+             "photo":[{"file_id":"f","file_unique_id":"u","width":10,"height":20}],
+             "entities":[{"type":"bold","offset":0,"length":2}],
+             "caption_entities":[{"type":"italic","offset":0,"length":2}],
+             "text":"hi"}
+            """).ToTelegram(AdapterModelFidelity.Full);
+
+        Assert.Equal("f", Assert.Single(update.Message!.Photo!).FileId);
+        Assert.Equal(MessageEntityType.Bold, Assert.Single(update.Message.Entities!).Type);
+        Assert.Equal(MessageEntityType.Italic, Assert.Single(update.Message.CaptionEntities!).Type);
+    }
+
+    /// <summary>
     /// The reference documents 29 update kinds and the adapter builds all of them, so nothing a bot
     /// can subscribe to arrives as an empty object.
     /// </summary>
@@ -165,6 +185,20 @@ public sealed class AdapterUpdateMappingTests
         Assert.Equal(UpdateType.MessageReaction, updates[2].Type);
         Assert.Equal(UpdateType.ChannelPost, updates[3].Type);
         Assert.Equal("post", updates[3].ChannelPost?.Text);
+    }
+
+    [Fact]
+    public async Task UnknownUpdatesAreNotSkippedWithoutASink()
+    {
+        var bot = new TelegramBotAdapter(
+            new BotClient("123:test", new HttpClient(RecordingHttpHandler
+                .Serving(("getUpdates", "responses/unknown-kind-updates.json")))))
+        {
+            UnmappedUpdates = UnmappedUpdateKind.Skip,
+        };
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => bot.GetUpdates());
+        Assert.Contains("IUnmappedUpdateSink", error.Message, StringComparison.Ordinal);
     }
 
     [Fact]

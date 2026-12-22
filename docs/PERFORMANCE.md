@@ -68,22 +68,35 @@ not compare two fully featured bots or predict Telegram network latency.
 ```bash
 dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 1000000 8 256
 dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 256 --http
-dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 20000 8 256 --http --engine
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 60000 8 256 --http --engine
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 60000 8 256 --http --engine --fast
+dotnet run -c Release --project benchmarks/Cnet.Benchmarks -- --stress 60000 8 256 --raw
 ```
 
-The transport rows are two runs each, shown as run 1 / run 2, on 2026-12-21 after the update-kind,
-chat-id and upload work. The in-memory row is from the earlier, longer run and is not comparable to
-the HTTP rows' update count.
+The transport rows are three runs each, medians quoted, measured on 2026-12-21 at 60,000 updates:
+the earlier 20,000-update rows below the table were short enough that warm-up and machine state moved
+them by 2×, which is why this table was re-taken with a longer run and repeated.
 
-| Reply transport | Updates/s | P50 | P95 | P99 | RSS start / sampled peak |
-|---|---:|---:|---:|---:|---:|
-| In memory | 451,826 | 2.47 ms | 4.27 ms | 5.53 ms | 54.7 / 87.4 MiB |
-| Loopback HTTP, Telegram.Bot | 45,273 / 44,310 | 21.3 / 22.0 ms | 106.6 / 103.1 ms | 122.7 / 119.5 ms | 72.9 / 113.4 MiB |
-| Loopback HTTP, cnet engine | **50,266 / 45,023** | **21.1 / 24.1 ms** | **70.7 / 74.6 ms** | **83.6 / 88.1 ms** | 73.8 / 110.8 MiB |
+| Reply transport | Updates/s (3 runs) | P50 | P95 | P99 |
+|---|---:|---:|---:|---:|
+| Raw floor, no framework (JSON in, JSON out) | 324k / 563k / 622k | — | — | — |
+| Loopback HTTP, Telegram.Bot | 46.6k / 42.6k / 50.4k | 23–27 ms | 29–38 ms | 116–119 ms |
+| Loopback HTTP, cnet engine, `Full` fidelity (default) | 46.8k / 53.4k / 46.3k | 22–26 ms | 27–33 ms | 77–82 ms |
+| Loopback HTTP, cnet engine, `Fast` fidelity | 50.6k / 48.1k / 45.8k | 24–25 ms | 31–49 ms | 77–88 ms |
 
-Throughput between the two transports is now inside the run-to-run noise (45.0k–50.3k against
-44.3k–45.3k), while the tail stays clearly better: p99 is 28–30% lower on both pairs. Read the p99 gap
-as the durable difference and the throughput gap as "at least equal".
+Three things this says, in order of confidence:
+
+1. **The engine no longer costs throughput.** cnet's median lands inside Telegram.Bot's spread; the
+   tail is the durable difference — p99 is ~80 ms against ~117 ms, roughly 30% lower.
+2. **Full model fidelity is not a performance cost.** It re-reads each message's payload so `photo`,
+   `entities` and replies reach a handler, and it measured within noise of the fast copy. That is why
+   `AdapterModelFidelity.Full` is the default.
+3. **The raw floor is ~10× the pipeline**, and that is the ceiling a framework is aiming at: one update
+   costs a parse, a route, a handler await and a serialised reply. The gap is the framework doing its
+   job, not overhead to remove.
+
+`--fast` selects the lighter copy, `--raw` measures the floor, and the in-memory row from the earlier
+run (451k/s) still holds as the queue-only figure.
 
 Runs use 8 workers, 256 round-robin chats, queue capacity 1,024,
 lazy scopes, chat isolation, replay protection and outbound throttling off.

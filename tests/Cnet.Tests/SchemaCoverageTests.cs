@@ -231,8 +231,9 @@ public sealed class SchemaCoverageTests
             .Where(method => method.Name.EndsWith("Async", StringComparison.Ordinal) && !method.IsSpecialName)
             .Select(method => char.ToLowerInvariant(method.Name[0]) + method.Name[1..^"Async".Length])
                         // Files are fetched from /file/bot<token>/<path>, not from a documented method, and
-            // SendRawAsync is the escape hatch that deliberately has no fixed method name.
-            .Where(name => name is not "deserializeupdate" and not "downloadFile" and not "sendRaw")];
+            // SendRawAsync / SendStreamAsync are the transport-contract escape hatches: they take the
+            // method name from their caller, so they have no fixed name to check.
+            .Where(name => name is not "deserializeupdate" and not "downloadFile" and not "sendRaw" and not "sendStream")];
 
     internal static string SnakeCase(string name)
     {

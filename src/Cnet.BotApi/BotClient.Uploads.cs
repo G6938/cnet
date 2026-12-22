@@ -134,9 +134,15 @@ public sealed partial class BotClient
         Stream content,
         string fileField,
         string fileName)
+        => BuildMultipart(JsonSerializer.SerializeToElement(payload, requestType), content, fileField, fileName);
+
+    private static MultipartFormDataContent BuildMultipart(
+        JsonElement json,
+        Stream content,
+        string fileField,
+        string fileName)
     {
         var form = new MultipartFormDataContent();
-        var json = JsonSerializer.SerializeToElement(payload, requestType);
 
         foreach (var property in json.EnumerateObject())
         {

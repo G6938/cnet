@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>Cnet.Contracts</RootNamespace>
+    <AssemblyName>Cnet.Contracts</AssemblyName>
+    <PackageId>cnet.contracts</PackageId>
+    <Title>cnet contracts</Title>
+    <Description>Transport contract and the complete Bot API 10.5 model set for cnet: 416 generated types plus the hand-written update, message, chat and user shapes, every one of them null-tolerant and forward-compatible through extension data.</Description>
+    <PackageIcon>logo.png</PackageIcon>
+    <PackageTags>telegram;bot;telegram-bot;bot-api;models;contracts</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="..\..\docs\PACKAGE_README.md" Pack="true" PackagePath="README.md" />
+    <None Include="..\..\assets\logo-128.png" Pack="true" PackagePath="logo.png" />
+  </ItemGroup>
+
+</Project>

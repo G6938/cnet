@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Cnet.BotApi;
+namespace Cnet.Contracts;
 
 /// <summary>
 /// The Bot API documents <c>chat_id</c> as "Integer or String": a numeric id, or <c>@channelusername</c>

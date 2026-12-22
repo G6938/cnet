@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>cnet.Compiler</PackageId>
+    <PackageId>cnet.compiler</PackageId>
     <Description>Compile-time registration of cnet Telegram bot commands for .NET 10.</Description>
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>

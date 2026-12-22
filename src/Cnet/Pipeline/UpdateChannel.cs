@@ -8,7 +8,13 @@ public sealed class UpdateLease
 {
     private readonly Func<CancellationToken, ValueTask> _onComplete;
 
-    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete, int attempts = 0)
+    /// <summary>Kept for callers built against 1.8, where an update had no attempt count yet.</summary>
+    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete)
+        : this(update, onComplete, 0)
+    {
+    }
+
+    public UpdateLease(Update update, Func<CancellationToken, ValueTask> onComplete, int attempts)
     {
         ArgumentNullException.ThrowIfNull(update);
         ArgumentNullException.ThrowIfNull(onComplete);

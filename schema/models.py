@@ -13,7 +13,7 @@ import sys
 
 import mapping
 
-TARGET = mapping.ROOT / "src" / "Cnet.BotApi" / "Generated" / "BotApiModels.Generated.cs"
+TARGET = mapping.ROOT / "src" / "Cnet.Contracts" / "Generated" / "BotApiModels.Generated.cs"
 
 
 def pascal(name: str) -> str:
@@ -67,7 +67,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Cnet.BotApi;
+namespace Cnet.Contracts;
 
 {models}
 '''.format(version=document["botApi"], models="\n\n".join(blocks), contexts="\n".join(contexts))
